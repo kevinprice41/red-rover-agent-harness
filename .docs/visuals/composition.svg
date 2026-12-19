@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 620" role="img" aria-labelledby="title desc">
+  <title id="title">Composition from the domain up</title>
+  <desc id="desc">Domain services, tools and scripts, agents, step types, workflows, skills, the registry, and the execution plan.</desc>
+  <rect width="1100" height="620" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Build a run from the domain up</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Each layer names only the layer beneath it. The planner’s output is one plan whose references are pinned versions.</text>
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="80" y="100" width="940" height="52" rx="8" fill="#1f3b57"/>
+    <text x="100" y="132" font-size="15" font-weight="650" fill="#ffffff">01 · Domain services · storefront, intake, catalog, inventory</text>
+    <rect x="80" y="164" width="940" height="52" rx="8" fill="#2c5274"/>
+    <text x="100" y="196" font-size="15" font-weight="650" fill="#ffffff">02 · Tools and scripts · offer.read, draft.read, get_context, compare_stock</text>
+    <rect x="80" y="228" width="940" height="52" rx="8" fill="#3d6b4f"/>
+    <text x="100" y="260" font-size="15" font-weight="650" fill="#ffffff">03 · Agents · catalog resolver, inventory analyst, recovery assistant</text>
+    <rect x="80" y="292" width="940" height="52" rx="8" fill="#3f6f8c"/>
+    <text x="100" y="324" font-size="15" font-weight="650" fill="#ffffff">04 · Step types · think, condition, tool, agent, replan</text>
+    <rect x="80" y="356" width="940" height="52" rx="8" fill="#8a5a2b"/>
+    <text x="100" y="388" font-size="15" font-weight="650" fill="#ffffff">05 · Workflows · intake.recovery-review@1, storefront.offer-review@1</text>
+    <rect x="80" y="420" width="940" height="52" rx="8" fill="#5c4d7a"/>
+    <text x="100" y="452" font-size="15" font-weight="650" fill="#ffffff">06 · Skills · cite-generation@1, owner-only-resume@1</text>
+    <rect x="80" y="484" width="940" height="52" rx="8" fill="#4a5560"/>
+    <text x="100" y="516" font-size="15" font-weight="650" fill="#ffffff">07 · Registry · search, align, resolve by pinned name</text>
+    <rect x="80" y="548" width="940" height="52" rx="8" fill="#1f3b57"/>
+    <text x="100" y="580" font-size="15" font-weight="650" fill="#ffffff">08 · Execution plan · goal, generation, pinned steps, hub citations</text>
+  </g>
+</svg>

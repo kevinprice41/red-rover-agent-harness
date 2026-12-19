@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 760" role="img" aria-labelledby="title desc">
+  <title id="title">Agent harness layers</title>
+  <desc id="desc">Callers enter the control plane. The registry and planner pin a workflow. Session memory records the run. The worker executes inside a sandbox and reads knowledge, product facts, and models through named services.</desc>
+  <rect width="1100" height="760" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Agent harness layers</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">A run is one job for one caller. The harness reads knowledge and product facts. It does not author them.</text>
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="96" width="1020" height="72" rx="8" fill="#1f3b57"/>
+    <text x="60" y="126" font-size="15" font-weight="650" fill="#ffffff">1 · Callers</text>
+    <text x="60" y="148" font-size="13" fill="#d5e4f2">Factory workbench, product BFF, and the evaluation job. Each run carries the caller’s identity and product scope.</text>
+    <rect x="40" y="180" width="1020" height="72" rx="8" fill="#2c5274"/>
+    <text x="60" y="210" font-size="15" font-weight="650" fill="#ffffff">2 · Control plane · harness.agents.svc:8080</text>
+    <text x="60" y="232" font-size="13" fill="#d5e4f2">Accepts POST /v1/runs, streams status, and binds environment, product, generation, and permitted tools.</text>
+    <rect x="40" y="264" width="1020" height="72" rx="8" fill="#3d6b4f"/>
+    <text x="60" y="294" font-size="15" font-weight="650" fill="#ffffff">3 · Registry and planner</text>
+    <text x="60" y="316" font-size="13" fill="#dceee3">Resolve pinned versions, align skills, and store one execution plan. An unpinned name fails before dispatch.</text>
+    <rect x="40" y="348" width="1020" height="72" rx="8" fill="#3f6f8c"/>
+    <text x="60" y="378" font-size="15" font-weight="650" fill="#ffffff">4 · Session memory · ClickHouse agents</text>
+    <text x="60" y="400" font-size="13" fill="#dceaf3">Sessions, turns, plan revisions, checkpoints, and session facts. Citations use hub ids. Prompts stay out.</text>
+    <rect x="40" y="432" width="1020" height="72" rx="8" fill="#8a5a2b"/>
+    <text x="60" y="462" font-size="15" font-weight="650" fill="#ffffff">5 · Orchestrator and worker</text>
+    <text x="60" y="484" font-size="13" fill="#f3e6d6">Dispatch one step, checkpoint the result, then continue. The review worker is a restricted Deployment until OpenShell joins.</text>
+    <rect x="40" y="516" width="1020" height="72" rx="8" fill="#5c4d7a"/>
+    <text x="60" y="546" font-size="15" font-weight="650" fill="#ffffff">6 · Named peers</text>
+    <text x="60" y="568" font-size="13" fill="#e6e0f0">MCP for product facts. Semantic gateway for knowledge. LiteLLM for models. Document service for hub writes.</text>
+    <rect x="40" y="600" width="1020" height="112" rx="8" fill="#4a5560"/>
+    <text x="60" y="636" font-size="15" font-weight="650" fill="#ffffff">7 · Authority stays outside the harness</text>
+    <text x="60" y="662" font-size="13" fill="#e4e8ec">A tool result exists because a domain API returned it. A hub edge exists because a document says so.</text>
+    <text x="60" y="686" font-size="13" fill="#e4e8ec">A session fact exists because a run recorded it. The three stay distinguishable.</text>
+  </g>
+</svg>

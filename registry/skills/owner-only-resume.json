@@ -1,0 +1,11 @@
+{
+  "id": "owner-only-resume",
+  "version": "1",
+  "kind": "skill",
+  "name": "Owner-only resume",
+  "description": "Resume only a draft the caller owns.",
+  "productScope": "intake-recovery",
+  "references": ["cite-generation@1"],
+  "enhances": ["recovery.assistant"],
+  "text": "Follow foundation:ADR-OWNERSHIP. Fetch the rule through the gateway."
+}

@@ -1,0 +1,46 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: ${{ format('{0}-{1}', vars.CLIENT_ID, vars.ENVIRONMENT_ID) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test
+        run: |
+          python -m pip install -U pip
+          python -m pip install -e ".[dev]"
+          pytest -q
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Log in to tenant ECR
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Publish the release image
+        env:
+          REGISTRY: ${{ vars.ECR_REGISTRY }}
+          REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            --file docker/Dockerfile \
+            --tag "${REGISTRY}/${REPOSITORY}:harness-${GITHUB_REF_NAME}" \
+            --tag "${REGISTRY}/${REPOSITORY}:harness-${GITHUB_SHA}" \
+            --push \
+            .

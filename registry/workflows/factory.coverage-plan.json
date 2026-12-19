@@ -1,0 +1,14 @@
+{
+  "id": "factory.coverage-plan",
+  "version": "1",
+  "kind": "workflow",
+  "name": "Factory coverage plan",
+  "description": "Read coverage and validation, then cite the hub ids the next factory step must repair.",
+  "productScope": "",
+  "skills": ["cite-generation@1"],
+  "steps": [
+    {"id": "coverage", "type": "tool", "capability": "coverage@1"},
+    {"id": "validation", "type": "tool", "capability": "get_validation@1"}
+  ],
+  "outputSchema": {"citations": "array"}
+}

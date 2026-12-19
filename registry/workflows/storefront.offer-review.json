@@ -1,0 +1,15 @@
+{
+  "id": "storefront.offer-review",
+  "version": "1",
+  "kind": "workflow",
+  "name": "Storefront offer review",
+  "description": "Resolve a variant, read the offer, and explain availability.",
+  "productScope": "store-pickup",
+  "skills": ["cite-generation@1"],
+  "steps": [
+    {"id": "resolve", "type": "tool", "capability": "variant.lookup@1.0.0"},
+    {"id": "read", "type": "tool", "capability": "offer.read@1.2.0"},
+    {"id": "explain", "type": "agent", "capability": "inventory.analyst@1.1.0"}
+  ],
+  "outputSchema": {"component": "string", "version": "string", "entityId": "string"}
+}

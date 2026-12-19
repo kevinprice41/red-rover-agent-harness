@@ -1,0 +1,9 @@
+{
+  "id": "variant.lookup",
+  "version": "1.0.0",
+  "kind": "tool",
+  "name": "Lookup variant",
+  "description": "Resolve a product, variant, or offer the caller named.",
+  "productScope": "store-pickup",
+  "inputSchema": {"sku": "string"}
+}

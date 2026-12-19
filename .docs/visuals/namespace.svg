@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 420" role="img" aria-labelledby="title desc">
+  <title id="title">Namespace agents</title>
+  <desc id="desc">Restricted namespace agents holds the harness. Peers live in apps, knowledge, inference, and data.</desc>
+  <rect width="1100" height="420" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Restricted namespace agents</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Cluster DNS only. Default deny. Named peers only. No public ingress.</text>
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="110" width="500" height="260" rx="8" fill="#1f3b57"/>
+    <text x="60" y="150" font-size="16" font-weight="650" fill="#ffffff">agents · restricted</text>
+    <text x="60" y="186" font-size="13" fill="#d5e4f2">control plane · registry · session</text>
+    <text x="60" y="214" font-size="13" fill="#d5e4f2">orchestrator · review workers</text>
+    <text x="60" y="242" font-size="13" fill="#d5e4f2">KEDA ScaledObject on RUN lag</text>
+    <text x="60" y="270" font-size="13" fill="#d5e4f2">Worker: no AWS key, no admin token</text>
+    <text x="60" y="310" font-size="13" fill="#d5e4f2">OpenShell joins on a later tag</text>
+    <rect x="580" y="110" width="480" height="56" rx="8" fill="#4a5560"/>
+    <text x="600" y="144" font-size="14" font-weight="650" fill="#ffffff">apps · MCP, BFF, document hub</text>
+    <rect x="580" y="178" width="480" height="56" rx="8" fill="#3d6b4f"/>
+    <text x="600" y="212" font-size="14" font-weight="650" fill="#ffffff">knowledge · semantic gateway</text>
+    <rect x="580" y="246" width="480" height="56" rx="8" fill="#8a5a2b"/>
+    <text x="600" y="280" font-size="14" font-weight="650" fill="#ffffff">inference · LiteLLM</text>
+    <rect x="580" y="314" width="480" height="56" rx="8" fill="#3f6f8c"/>
+    <text x="600" y="348" font-size="14" font-weight="650" fill="#ffffff">data · JetStream RUN, ClickHouse agents</text>
+  </g>
+</svg>

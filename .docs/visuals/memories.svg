@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 420" role="img" aria-labelledby="title desc">
+  <title id="title">Three memories</title>
+  <desc id="desc">Knowledge, planning memory, and session memory each have their own store and write path.</desc>
+  <rect width="1100" height="420" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Three memories, three write paths</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">A later reader who wants the requirement opens the hub id. A later reader who wants yesterday’s turn opens the session.</text>
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="110" width="320" height="250" rx="8" fill="#1f3b57"/>
+    <text x="60" y="150" font-size="16" font-weight="650" fill="#ffffff">Knowledge</text>
+    <text x="60" y="182" font-size="13" fill="#d5e4f2">Gateway over loom and knowledge</text>
+    <text x="60" y="210" font-size="13" fill="#d5e4f2">Authority: hub documents</text>
+    <text x="60" y="238" font-size="13" fill="#d5e4f2">Lifetime: generation retention</text>
+    <text x="60" y="278" font-size="13" fill="#d5e4f2">Planner and worker read.</text>
+    <text x="60" y="306" font-size="13" fill="#d5e4f2">Harness does not write.</text>
+    <rect x="390" y="110" width="320" height="250" rx="8" fill="#3d6b4f"/>
+    <text x="410" y="150" font-size="16" font-weight="650" fill="#ffffff">Planning</text>
+    <text x="410" y="182" font-size="13" fill="#dceee3">Session service, plan revisions</text>
+    <text x="410" y="210" font-size="13" fill="#dceee3">Authority: the pinned plan</text>
+    <text x="410" y="238" font-size="13" fill="#dceee3">Lifetime: session, then audit</text>
+    <text x="410" y="278" font-size="13" fill="#dceee3">Citations are hub ids.</text>
+    <text x="410" y="306" font-size="13" fill="#dceee3">Bodies stay on the lake.</text>
+    <rect x="740" y="110" width="320" height="250" rx="8" fill="#8a5a2b"/>
+    <text x="760" y="150" font-size="16" font-weight="650" fill="#ffffff">Session</text>
+    <text x="760" y="182" font-size="13" fill="#f3e6d6">ClickHouse agents</text>
+    <text x="760" y="210" font-size="13" fill="#f3e6d6">Authority: this caller’s run</text>
+    <text x="760" y="238" font-size="13" fill="#f3e6d6">Lifetime: 90 days hot</text>
+    <text x="760" y="278" font-size="13" fill="#f3e6d6">Turns, checkpoints, facts.</text>
+    <text x="760" y="306" font-size="13" fill="#f3e6d6">A fact is not an asserted edge.</text>
+  </g>
+</svg>

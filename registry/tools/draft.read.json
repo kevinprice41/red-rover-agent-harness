@@ -1,0 +1,9 @@
+{
+  "id": "draft.read",
+  "version": "1.0.0",
+  "kind": "tool",
+  "name": "Read draft",
+  "description": "Read one intake draft envelope.",
+  "productScope": "intake-recovery",
+  "inputSchema": {"draftId": "string"}
+}

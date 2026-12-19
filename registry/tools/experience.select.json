@@ -1,0 +1,8 @@
+{
+  "id": "experience.select",
+  "version": "1",
+  "kind": "tool",
+  "name": "Select experience",
+  "description": "Return component, version, and entityId for the BFF. No props authored by the model.",
+  "productScope": ""
+}

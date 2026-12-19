@@ -1,0 +1,17 @@
+{
+  "id": "intake.recovery-review",
+  "version": "1",
+  "kind": "workflow",
+  "name": "Intake recovery review",
+  "description": "Say where the caller left off and select the recovery card.",
+  "productScope": "intake-recovery",
+  "skills": ["cite-generation@1", "owner-only-resume@1"],
+  "implements": "WF-ENHANCEMENT",
+  "steps": [
+    {"id": "load", "type": "tool", "capability": "draft.read@1.0.0"},
+    {"id": "context", "type": "tool", "capability": "get_context@1"},
+    {"id": "decide", "type": "agent", "capability": "recovery.assistant@1.0.0"},
+    {"id": "present", "type": "tool", "capability": "experience.select@1"}
+  ],
+  "outputSchema": {"component": "string", "version": "string", "entityId": "string"}
+}

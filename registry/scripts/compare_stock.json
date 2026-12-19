@@ -1,0 +1,9 @@
+{
+  "id": "compare_stock",
+  "version": "1.0.0",
+  "kind": "script",
+  "name": "Compare stock",
+  "description": "Filter SKUs whose units are zero.",
+  "productScope": "store-pickup",
+  "clients": ["domain.inventory"]
+}
