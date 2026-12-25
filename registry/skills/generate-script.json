@@ -1,0 +1,10 @@
+{
+  "id": "generate-script",
+  "version": "1",
+  "kind": "skill",
+  "name": "Generate script",
+  "description": "Write a Python script against the APIs named on the pinned codeMode item.",
+  "scope": "",
+  "enhances": ["product.inventory-compose", "product.composer", "research.web-compose", "factory.discovery"],
+  "text": "Generate one Python script for this goal. Import only the libraries on the pinned codeMode item. Call the methods in those signature catalogs. Define run(input) and return a value that matches the output schema. Do not open a socket, set a URL, or read a token."
+}

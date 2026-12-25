@@ -1,0 +1,16 @@
+{
+  "id": "product-b.review",
+  "version": "1",
+  "kind": "workflow",
+  "name": "Product B review",
+  "description": "Resolve an item, read the record, and explain availability.",
+  "scope": "product-b",
+  "skills": ["cite-generation@1", "query-registry@1"],
+  "steps": [
+    {"id": "resolve", "type": "tool", "capability": "item.lookup@1.0.0"},
+    {"id": "read", "type": "tool", "capability": "item.read@1.2.0"},
+    {"id": "registry", "type": "tool", "capability": "registry.query@1"},
+    {"id": "explain", "type": "agent", "capability": "product.analyst@1.1.0"}
+  ],
+  "outputSchema": {"component": "string", "version": "string", "entityId": "string"}
+}

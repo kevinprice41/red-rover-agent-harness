@@ -1,0 +1,11 @@
+{
+  "id": "extend-ontology",
+  "version": "1",
+  "kind": "skill",
+  "name": "Extend ontology",
+  "description": "Propose additive product ontology terms from discovery, design, and architecture.",
+  "scope": "",
+  "references": ["understand-ontology"],
+  "enhances": ["factory.discovery", "factory.design", "factory.architecture"],
+  "text": "When the product needs a term the foundation does not name, propose an additive ontology object with ontology.propose. Each concept, class, predicate, or shape is a versioned object. A new object version pins the versions of the objects it cites. Discovery adds concepts. Design adds subclasses and experience predicates. Architecture adds domain predicates and shapes. A new class must subclass a known class. A new predicate needs domain and range from foundation or product terms. Never rewrite, rename, or delete a foundation class, predicate, shape, or policy. Never write documentation/foundation/."
+}

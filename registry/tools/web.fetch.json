@@ -1,0 +1,18 @@
+{
+  "id": "web.fetch",
+  "version": "1",
+  "kind": "tool",
+  "name": "Fetch a web source",
+  "description": "Fetch one public source and return an excerpt the evidence document may cite.",
+  "scope": "",
+  "stage": "discovery",
+  "inputSchema": {
+    "url": "string"
+  },
+  "outputSchema": {
+    "url": "string",
+    "title": "string",
+    "excerpt": "string",
+    "kind": "string"
+  }
+}

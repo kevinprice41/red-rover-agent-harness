@@ -1,0 +1,12 @@
+{
+  "id": "write-design",
+  "version": "1",
+  "kind": "skill",
+  "name": "Write product design",
+  "description": "Write flows and component contracts linked to requirements and the design system.",
+  "scope": "",
+  "stage": "design",
+  "references": ["cite-generation@1", "query-registry@1", "understand-ontology@1", "extend-ontology@1"],
+  "enhances": ["factory.design"],
+  "text": "Read the ontology, the world policies that apply to this product, then the approved requirements, existing flows, components, and design-system components. Write a DesignFlow that specifies those requirements and uses components. Write a Component that extends a foundation component and realizes a specification when one exists. Name experience and states. Use declared predicates. When the product experience needs a term the foundation does not name, propose an additive product extension. Propose the documents. Do not write a graph edge."
+}

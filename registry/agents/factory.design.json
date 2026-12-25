@@ -1,0 +1,34 @@
+{
+  "id": "factory.design",
+  "version": "1.0.0",
+  "kind": "agent",
+  "name": "Product design",
+  "description": "Write design flows and components from the world policies, the requirements, the design system, and the user experiences already in the product.",
+  "scope": "",
+  "stage": "design",
+  "collections": {
+    "read": ["product", "clients", "industries", "policies", "organizations", "groups", "users", "roles", "permissions", "features", "objectives", "journeys", "interactions", "preferences", "outcomes", "requirements", "product-design", "components", "registry/components"],
+    "write": ["product-design", "components"]
+  },
+  "writes": [
+    {"collection": "product-design", "type": "DesignFlow", "prefix": "FLOW"},
+    {"collection": "components", "type": "Component", "prefix": "CMP"}
+  ],
+  "match": ["design", "flow", "experience", "component"],
+  "foundation": ["design-system"],
+  "tools": [
+    "get_document@1",
+    "get_context@1",
+    "search@1",
+    "query_stage@1",
+    "get_neighborhood@1",
+    "registry.query@1",
+    "registry.get@1",
+    "ontology.read@1",
+    "ontology.propose@1",
+    "document.propose@1"
+  ],
+  "skills": ["cite-generation@1", "query-registry@1", "understand-ontology@1", "understand-world@1", "extend-ontology@1", "write-design@1"],
+  "modelAlias": "reasoning",
+  "outputSchema": {"documents": "array", "citations": "array"}
+}

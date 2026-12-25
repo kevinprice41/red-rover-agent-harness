@@ -7,13 +7,13 @@
   <g font-family="ui-sans-serif, system-ui, sans-serif">
     <rect x="40" y="96" width="1020" height="72" rx="8" fill="#1f3b57"/>
     <text x="60" y="126" font-size="15" font-weight="650" fill="#ffffff">1 · Callers</text>
-    <text x="60" y="148" font-size="13" fill="#d5e4f2">Factory workbench, product BFF, and the evaluation job. Each run carries the caller’s identity and product scope.</text>
+    <text x="60" y="148" font-size="13" fill="#d5e4f2">Factory workbench, product BFF, and the evaluation job. Each run carries the caller’s identity, namespace, and generation.</text>
     <rect x="40" y="180" width="1020" height="72" rx="8" fill="#2c5274"/>
     <text x="60" y="210" font-size="15" font-weight="650" fill="#ffffff">2 · Control plane · harness.agents.svc:8080</text>
-    <text x="60" y="232" font-size="13" fill="#d5e4f2">Accepts POST /v1/runs, streams status, and binds environment, product, generation, and permitted tools.</text>
+    <text x="60" y="232" font-size="13" fill="#d5e4f2">Accepts POST /v1/runs, streams status, records caller input, and binds environment, scope, generation, and permitted tools.</text>
     <rect x="40" y="264" width="1020" height="72" rx="8" fill="#3d6b4f"/>
     <text x="60" y="294" font-size="15" font-weight="650" fill="#ffffff">3 · Registry and planner</text>
-    <text x="60" y="316" font-size="13" fill="#dceee3">Resolve pinned versions, align skills, and store one execution plan. An unpinned name fails before dispatch.</text>
+    <text x="60" y="316" font-size="13" fill="#dceee3">Dial the request namespace, pin versions from that working set, align skills, and store one execution plan.</text>
     <rect x="40" y="348" width="1020" height="72" rx="8" fill="#3f6f8c"/>
     <text x="60" y="378" font-size="15" font-weight="650" fill="#ffffff">4 · Session memory · ClickHouse agents</text>
     <text x="60" y="400" font-size="13" fill="#dceaf3">Sessions, turns, plan revisions, checkpoints, and session facts. Citations use hub ids. Prompts stay out.</text>

@@ -1,0 +1,11 @@
+{
+  "id": "eval.product-b.inventory",
+  "version": "1",
+  "kind": "evaluation",
+  "name": "Inventory compose fixture",
+  "scope": "product-b",
+  "target": {"kind": "workflow", "ref": "product-b.inventory@1"},
+  "cases": ["eval.product-b.inventory.zero@1"],
+  "modelAlias": "staging",
+  "pass": {"minPassRate": 1.0}
+}

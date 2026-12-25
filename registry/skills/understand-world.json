@@ -1,0 +1,12 @@
+{
+  "id": "understand-world",
+  "version": "1",
+  "kind": "skill",
+  "name": "Understand world",
+  "description": "Read client, industry, and world-constraint documents before writing product documents.",
+  "scope": "",
+  "stage": "discovery",
+  "references": ["cite-generation@1"],
+  "enhances": ["factory.discovery", "factory.design", "factory.architecture"],
+  "text": "Read clients, industries, policies, organizations, groups, users, roles, and permissions through query_stage and get_document. A Client operatesIn an Industry, represents an Organization, and holds Policy documents. A User belongsTo an Organization, assumes a Role, and interactsWith the product. A client may subclass User. A Policy appliesTo the product, constrains requirements, and may be derivedFrom evidence. Foundation decisions and capabilities are the factory layer, not the world. Design and architecture cite the world policies that apply to this product."
+}

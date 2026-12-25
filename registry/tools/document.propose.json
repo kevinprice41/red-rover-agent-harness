@@ -4,5 +4,5 @@
   "kind": "tool",
   "name": "Propose document",
   "description": "Hand a hub document to the product document service.",
-  "productScope": ""
+  "scope": ""
 }

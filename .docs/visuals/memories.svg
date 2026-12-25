@@ -24,7 +24,7 @@
     <text x="760" y="182" font-size="13" fill="#f3e6d6">ClickHouse agents</text>
     <text x="760" y="210" font-size="13" fill="#f3e6d6">Authority: this caller’s run</text>
     <text x="760" y="238" font-size="13" fill="#f3e6d6">Lifetime: 90 days hot</text>
-    <text x="760" y="278" font-size="13" fill="#f3e6d6">Turns, checkpoints, facts.</text>
+    <text x="760" y="278" font-size="13" fill="#f3e6d6">Turns, checkpoints, caller-input facts.</text>
     <text x="760" y="306" font-size="13" fill="#f3e6d6">A fact is not an asserted edge.</text>
   </g>
 </svg>

@@ -14,6 +14,7 @@ _counters = {
     "fct": itertools.count(1),
     "atm": itertools.count(1),
     "trn": itertools.count(1),
+    "evr": itertools.count(1),
 }
 
 

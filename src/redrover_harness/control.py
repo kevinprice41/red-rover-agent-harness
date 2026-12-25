@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from typing import Any
 
-from redrover_harness.auth import AuthError, Caller, authorize_product
+from redrover_harness.audit import emit_audit
+from redrover_harness.auth import AuthError, Caller, authorize_scope
+from redrover_harness.codemode import CodeModeError
 from redrover_harness.config import Settings
+from redrover_harness.contracts import GENERATOR_VERSION
 from redrover_harness.ids import new_id
 from redrover_harness.knowledge import Knowledge
 from redrover_harness.metrics import RUNS
 from redrover_harness.orchestrator import Orchestrator
 from redrover_harness.planner import PlanError, Planner
+from redrover_harness.progress import TERMINAL, Progress, snapshot
 from redrover_harness.registry import Registry, RegistryError
+from redrover_harness.scope import ScopeError, namespace_of, parse_scope
+from redrover_harness.scripts import ScriptError
 from redrover_harness.session import SessionError, SessionService
 from redrover_harness.store import MemoryStore, utcnow
 
@@ -26,6 +34,7 @@ class ControlPlane:
         planner: Planner,
         orchestrator: Orchestrator,
         knowledge: Knowledge,
+        progress: Progress | None = None,
     ) -> None:
         self.settings = settings
         self.store = store
@@ -34,6 +43,7 @@ class ControlPlane:
         self.planner = planner
         self.orchestrator = orchestrator
         self.knowledge = knowledge
+        self.progress = progress or Progress(store, registry)
 
     def status(self) -> dict[str, Any]:
         return {
@@ -43,40 +53,48 @@ class ControlPlane:
             "gateway": bool(self.settings.gateway_url),
             "litellm": bool(self.settings.litellm_url),
             "registryDigest": self.registry.digest(),
-            "products": ["intake-recovery", "store-pickup"],
-            "workflows": [item["id"] + "@" + item["version"] for item in self.registry.list(kind="workflow")],
+            "namespaces": self.registry.namespaces(),
+            "workflows": [item["id"] + "@" + item["version"] for item in self.registry.list(kind="workflow", include_all=True)],
+            "codeModes": [item["id"] + "@" + item["version"] for item in self.registry.list(kind="codeMode", include_all=True)],
+            "libraryGenerator": GENERATOR_VERSION,
+            "contractDigests": self.registry.contract_digests(),
         }
 
-    def start_run(self, caller: Caller, body: dict[str, Any]) -> dict[str, Any]:
-        product_id = str(body.get("productId") or "")
-        if not product_id:
-            raise ValueError("productId is required")
-        authorize_product(caller, product_id)
+    def start_run(self, caller: Caller, body: dict[str, Any], wait: bool = True) -> dict[str, Any]:
+        try:
+            scope = parse_scope(body)
+        except ScopeError as exc:
+            raise ValueError(str(exc)) from exc
+        namespace = namespace_of(scope)
+        authorize_scope(caller, scope)
         goal = str(body.get("goal") or "").strip()
         if not goal:
             raise ValueError("goal is required")
-        generation = body.get("generation")
+        generation = scope.get("generation")
         if generation is None:
-            generation = self.knowledge.current_generation(product_id, caller.token or None)
+            generation = self.knowledge.current_generation(namespace, caller.token or None)
         generation = int(generation)
-        served = self.knowledge.current_generation(product_id, caller.token or None)
+        scope["generation"] = generation
+        served = self.knowledge.current_generation(namespace, caller.token or None)
         if generation > served:
             RUNS.labels("deny").inc()
             raise PlanError(f"generation {generation} is invisible")
         session_id = body.get("sessionId")
         if session_id:
-            session = self.sessions.require(str(session_id), caller, product_id)
+            session = self.sessions.require(str(session_id), caller, namespace)
         else:
-            session = self.sessions.open(caller, product_id, self.settings.environment_id)
+            session = self.sessions.open(caller, scope, self.settings.environment_id)
         run = {
             "run_id": new_id("run"),
             "session_id": session["session_id"],
             "environment_id": self.settings.environment_id,
-            "product_id": product_id,
+            "scope": scope,
+            "namespace": namespace,
             "caller_sub": caller.subject,
             "goal": goal,
             "generation": generation,
-            "workflow": body.get("workflow"),
+            "workflow": body.get("workflow") or body.get("codeMode"),
+            "codeMode": body.get("codeMode"),
             "input": body.get("input") or {},
             "status": "accepted",
             "created_at": utcnow(),
@@ -84,40 +102,74 @@ class ControlPlane:
             "token": caller.token,
         }
         self.store.put_run(run)
+        self.progress.emit(run, "run.accepted", text="The run was accepted.")
         self.sessions.record_turn(session["session_id"], run["run_id"], goal)
+        self.progress.emit(run, "plan.progress", text="Dialing the namespace and pinning the plan.")
         try:
             plan = self.planner.plan(
                 goal=goal,
-                product_id=product_id,
+                scope=scope,
                 generation=generation,
                 workflow=body.get("workflow"),
                 authorization=caller.token or None,
+                code_mode=body.get("codeMode"),
             )
-        except (PlanError, RegistryError, ValueError, KeyError) as exc:
+        except (PlanError, RegistryError, CodeModeError, ScriptError, ValueError, KeyError) as exc:
             run["status"] = "failed"
             run["error"] = str(exc)
             run["updated_at"] = utcnow()
             self.store.put_run(run)
+            self.progress.emit(run, "run.failed", text="The plan could not be pinned.")
             RUNS.labels("failed").inc()
             raise
         self.sessions.record_plan(session["session_id"], plan)
         run["status"] = "planned"
         run["plan_id"] = plan["planId"]
+        run["skills"] = list(plan.get("skills") or [])
         run["updated_at"] = utcnow()
         self.store.put_run(run)
+        self.progress.emit(
+            run,
+            "run.planned",
+            revision=int(plan.get("revision") or 1),
+            stepCount=len(plan.get("steps") or []),
+            text=f"Pinned {len(plan.get('steps') or [])} steps for this goal.",
+        )
         RUNS.labels("accept").inc()
-        finished = self.orchestrator.run(run, plan)
-        finished.pop("token", None)
-        return self._public_run(finished, plan)
+        emit_audit(
+            "run.accept",
+            actor=caller.subject,
+            run_id=run["run_id"],
+            namespace=namespace,
+            generation=generation,
+            capability=run.get("workflow") or "",
+        )
+        self._dispatch(run["run_id"])
+        if wait:
+            return self.wait_for_run(caller, run["run_id"])
+        return self.get_run(caller, run["run_id"])
 
     def get_run(self, caller: Caller, run_id: str) -> dict[str, Any]:
         run = self._owned_run(caller, run_id)
         plan = self.store.latest_plan(run["plan_id"]) if run.get("plan_id") else None
         return self._public_run(run, (plan or {}).get("body") if plan else None)
 
-    def events(self, caller: Caller, run_id: str) -> list[dict[str, Any]]:
+    def events(self, caller: Caller, run_id: str, after: int = 0) -> list[dict[str, Any]]:
         self._owned_run(caller, run_id)
-        return self.store.list_events(run_id)
+        return self.store.list_events(run_id, after=after)
+
+    def follow_events(self, caller: Caller, run_id: str, after: int = 0, timeout: float = 15.0) -> list[dict[str, Any]]:
+        self._owned_run(caller, run_id)
+        return self.store.wait_for_events(run_id, after=after, timeout=timeout)
+
+    def wait_for_run(self, caller: Caller, run_id: str, timeout: float = 60.0) -> dict[str, Any]:
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            run = self.get_run(caller, run_id)
+            if run.get("status") in TERMINAL:
+                return run
+            time.sleep(0.02)
+        raise TimeoutError(f"run {run_id} did not settle")
 
     def cancel(self, caller: Caller, run_id: str) -> dict[str, Any]:
         run = self._owned_run(caller, run_id)
@@ -128,21 +180,55 @@ class ControlPlane:
         self.store.put_run(run)
         run["status"] = "cancelled"
         self.store.put_run(run)
-        self.store.append_event(run_id, {"type": "run.cancelled", "at": utcnow()})
+        self.progress.emit(run, "run.cancelled", text="The run was cancelled.")
+        emit_audit("run.cancel", actor=caller.subject, run_id=run_id, namespace=namespace_of(run.get("scope")))
         return self._public_run(run, None)
 
-    def decide_gate(self, caller: Caller, run_id: str, statement: str) -> dict[str, Any]:
+    def provide_input(self, caller: Caller, run_id: str, body: dict[str, Any], wait: bool = True) -> dict[str, Any]:
         run = self._owned_run(caller, run_id)
-        session = self.sessions.require(run["session_id"], caller, run["product_id"])
-        fact = self.sessions.fact(session, statement, [], "human-gate", run_id, int(run["generation"]))
-        if run["status"] == "waiting":
-            run["status"] = "running"
-            run["updated_at"] = utcnow()
-            self.store.put_run(run)
-        return fact
+        if run["status"] != "waiting":
+            raise ValueError("run is not waiting for input")
+        session = self.sessions.require(run["session_id"], caller, namespace_of(run.get("scope")))
+        answers = body.get("answers") if isinstance(body.get("answers"), dict) else {}
+        if not answers and body.get("answer"):
+            answers = {"answer": body.get("answer")}
+        statement = str(body.get("statement") or body.get("answer") or answers.get("answer") or "").strip()
+        if not statement and answers:
+            statement = str(answers)
+        if not statement:
+            raise ValueError("input is required")
+        self.sessions.record_turn(session["session_id"], run_id, statement)
+        self.sessions.fact(session, statement, [], "caller-input", run_id, int(run["generation"]))
+        merged = dict(run.get("input") or {})
+        merged["answers"] = answers or {"answer": statement}
+        if isinstance(body.get("input"), dict):
+            merged.update(body["input"])
+        waiting = dict(run.get("waiting") or {})
+        if waiting.get("gate"):
+            gates = dict(merged.get("gates") or {})
+            gates[str(waiting["gate"])] = merged["answers"]
+            merged["gates"] = gates
+            choice = str(body.get("choice") or answers.get("choice") or answers.get("answer") or statement)
+            choices = dict(merged.get("choices") or {})
+            choices[str(waiting["gate"])] = choice
+            merged["choices"] = choices
+        run["input"] = merged
+        run["status"] = "running"
+        run.pop("waiting", None)
+        run["updated_at"] = utcnow()
+        self.store.put_run(run)
+        self.progress.emit(run, "input.received", text="Caller input was recorded.")
+        emit_audit("input.received", actor=caller.subject, run_id=run_id, namespace=namespace_of(run.get("scope")))
+        self._dispatch(run_id)
+        if wait:
+            return self.wait_for_run(caller, run_id)
+        return self.get_run(caller, run_id)
 
-    def list_runs(self, caller: Caller, product_id: str | None = None) -> list[dict[str, Any]]:
-        return [self._public_run(row, None) for row in self.store.list_runs(caller.subject, product_id)]
+    def decide_gate(self, caller: Caller, run_id: str, statement: str) -> dict[str, Any]:
+        return self.provide_input(caller, run_id, {"statement": statement, "answer": statement})
+
+    def list_runs(self, caller: Caller, namespace: str | None = None) -> list[dict[str, Any]]:
+        return [self._public_run(row, None) for row in self.store.list_runs(caller.subject, namespace)]
 
     def get_session(self, caller: Caller, session_id: str) -> dict[str, Any]:
         session = self.sessions.require(session_id, caller)
@@ -159,7 +245,7 @@ class ControlPlane:
             raise KeyError(run_id)
         if run["caller_sub"] != caller.subject:
             raise SessionError("run belongs to another caller")
-        authorize_product(caller, run["product_id"])
+        authorize_scope(caller, run.get("scope") or {"namespace": run.get("namespace")})
         return run
 
     def _public_run(self, run: dict[str, Any], plan: dict[str, Any] | None) -> dict[str, Any]:
@@ -167,7 +253,27 @@ class ControlPlane:
         body["checkpoints"] = self.store.list_checkpoints(run["run_id"])
         if plan:
             body["plan"] = plan
+        body["progress"] = snapshot(run, plan, body["checkpoints"])
         return body
+
+    def _dispatch(self, run_id: str) -> None:
+        thread = threading.Thread(target=self._execute, args=(run_id,), daemon=True, name=f"run-{run_id}")
+        thread.start()
+
+    def _execute(self, run_id: str) -> None:
+        run = self.store.get_run(run_id)
+        if not run:
+            return
+        plan_row = self.store.latest_plan(run["plan_id"]) if run.get("plan_id") else None
+        plan = (plan_row or {}).get("body") or {}
+        try:
+            self.orchestrator.run(run, plan)
+        except Exception as exc:
+            run["status"] = "failed"
+            run["error"] = str(exc)
+            run["updated_at"] = utcnow()
+            self.store.put_run(run)
+            self.progress.emit(run, "run.failed", text="The run failed.")
 
 
 def http_error(exc: Exception) -> tuple[int, str]:
@@ -177,6 +283,8 @@ def http_error(exc: Exception) -> tuple[int, str]:
         return 403, str(exc)
     if isinstance(exc, KeyError):
         return 404, str(exc)
-    if isinstance(exc, (PlanError, RegistryError, ValueError)):
+    from redrover_harness.evals import EvalError
+
+    if isinstance(exc, (PlanError, RegistryError, CodeModeError, ScriptError, ScopeError, EvalError, ValueError)):
         return 400, str(exc)
     return 500, str(exc)

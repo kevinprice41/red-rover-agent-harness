@@ -4,5 +4,5 @@
   "kind": "tool",
   "name": "Get validation",
   "description": "Findings for the pinned generation.",
-  "productScope": ""
+  "scope": ""
 }

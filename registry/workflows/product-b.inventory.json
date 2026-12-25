@@ -1,0 +1,14 @@
+{
+  "id": "product-b.inventory",
+  "version": "1",
+  "kind": "workflow",
+  "name": "Product B inventory compose",
+  "description": "Generate and run a script that returns item ids with zero units.",
+  "match": ["inventory", "zero", "units", "compose", "script"],
+  "scope": "product-b",
+  "skills": ["cite-generation@1", "query-registry@1"],
+  "steps": [
+    {"id": "compose", "type": "code", "capability": "product.inventory-compose@1.0.0"}
+  ],
+  "outputSchema": {"itemIds": "string[]"}
+}

@@ -1,0 +1,11 @@
+{
+  "id": "domain.inventory",
+  "version": "1.2.0",
+  "kind": "library",
+  "name": "Inventory domain client",
+  "description": "Generated Python client for inventory reads.",
+  "scope": "product-b",
+  "importName": "domain.inventory",
+  "contract": "domain.inventory.openapi@1.2.0",
+  "language": "python"
+}

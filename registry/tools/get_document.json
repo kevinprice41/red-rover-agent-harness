@@ -1,0 +1,8 @@
+{
+  "id": "get_document",
+  "version": "1",
+  "kind": "tool",
+  "name": "Get document",
+  "description": "Markdown for one hub document at the pinned generation.",
+  "scope": ""
+}

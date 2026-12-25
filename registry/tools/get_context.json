@@ -4,5 +4,5 @@
   "kind": "tool",
   "name": "Get context",
   "description": "JSON-LD context for one hub document at the pinned generation.",
-  "productScope": ""
+  "scope": ""
 }

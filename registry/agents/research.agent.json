@@ -4,9 +4,9 @@
   "kind": "agent",
   "name": "Research agent",
   "description": "Cite sources for a discovery question.",
-  "productScope": "",
-  "tools": ["get_context@1", "document.propose@1"],
-  "skills": ["cite-generation@1"],
+  "scope": "",
+  "tools": ["get_context@1", "document.propose@1", "registry.query@1", "registry.get@1"],
+  "skills": ["cite-generation@1", "query-registry@1"],
   "modelAlias": "reasoning",
   "outputSchema": {"citations": "array"}
 }

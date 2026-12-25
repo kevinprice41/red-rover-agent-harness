@@ -1,0 +1,12 @@
+{
+  "id": "codebase-evaluate",
+  "version": "1",
+  "kind": "skill",
+  "name": "Evaluate a codebase",
+  "description": "Read symbols, specifications, and coverage before proposing a refactor requirement.",
+  "scope": "",
+  "stage": "discovery",
+  "references": ["cite-generation@1"],
+  "enhances": ["factory.discovery"],
+  "text": "When the goal is a refactor, call code.evaluate. Read the symbols, the specifications they implement, and coverage. File SourceEvidence with kind codebase. A requirement for the refactor cites that evidence."
+}

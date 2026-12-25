@@ -1,0 +1,11 @@
+{
+  "id": "eval.factory.discovery",
+  "version": "1",
+  "kind": "evaluation",
+  "name": "Discovery wait and resume",
+  "scope": "product-a",
+  "target": {"kind": "workflow", "ref": "factory.discovery@1"},
+  "cases": ["eval.factory.discovery.wait@1"],
+  "modelAlias": "staging",
+  "pass": {"minPassRate": 1.0}
+}

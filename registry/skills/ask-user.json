@@ -1,0 +1,11 @@
+{
+  "id": "ask-user",
+  "version": "1",
+  "kind": "skill",
+  "name": "Ask the caller",
+  "description": "Ask the caller for information the run still needs, then continue from those answers.",
+  "scope": "",
+  "references": [],
+  "enhances": [],
+  "text": "If the goal cannot be completed from the pinned context, prior steps, and session memory, ask the caller for the missing information. Return needsInput with the questions. Do not invent the missing facts. Ask only when the missing information is required to finish the job. After the caller answers, continue from those answers."
+}

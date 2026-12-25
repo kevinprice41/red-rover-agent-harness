@@ -1,0 +1,8 @@
+{
+  "id": "analyze_impact",
+  "version": "1",
+  "kind": "tool",
+  "name": "Analyze impact",
+  "description": "Walk connected knowledge affected by one hub document.",
+  "scope": ""
+}

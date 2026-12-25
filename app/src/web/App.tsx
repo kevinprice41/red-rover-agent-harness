@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type Capability, type Run, type Status } from "./api";
+import { api, type Capability, type Run, type RunEvent, type Status } from "./api";
 
 type Route = { name: "runs" } | { name: "registry" } | { name: "design"; page: string };
 
@@ -41,33 +41,52 @@ export function App() {
       <main className="page">
         {error ? <p className="banner">{error}</p> : null}
         {route.name === "runs" ? <RunsPage status={status} onError={setError} /> : null}
-        {route.name === "registry" ? <RegistryPage onError={setError} /> : null}
+        {route.name === "registry" ? <RegistryPage status={status} onError={setError} /> : null}
         {route.name === "design" ? <DesignPage page={route.page} onError={setError} /> : null}
       </main>
     </div>
   );
 }
 
+function capabilityRef(item: Capability) {
+  return `${item.id}@${item.version}`;
+}
+
 function RunsPage({ status, onError }: { status: Status | null; onError: (value: string | null) => void }) {
-  const [productId, setProductId] = useState("intake-recovery");
-  const [workflow, setWorkflow] = useState("intake.recovery-review@1");
-  const [goal, setGoal] = useState("Say where usr_17 left off on intake-recovery");
+  const [namespace, setNamespace] = useState("product-a");
+  const [workflow, setWorkflow] = useState("product.review@1");
+  const [goal, setGoal] = useState("Say where caller-01 left off on product-a");
+  const [workflows, setWorkflows] = useState<string[]>([]);
+  const [codeModes, setCodeModes] = useState<string[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
   const [current, setCurrent] = useState<Run | null>(null);
+  const [events, setEvents] = useState<RunEvent[]>([]);
+  const [answer, setAnswer] = useState("");
 
   useEffect(() => {
     api.runs().then((body) => setRuns(body.runs)).catch((reason: unknown) => onError(String(reason)));
-  }, [onError, current]);
+  }, [onError, current?.run_id, current?.status]);
 
   useEffect(() => {
-    if (productId === "store-pickup") {
-      setWorkflow("storefront.offer-review@1");
-      setGoal("Review offer OFF-01");
+    api.registry({ namespace }).then((body) => {
+      const nextWorkflows = body.capabilities.filter((item) => item.kind === "workflow").map(capabilityRef);
+      const nextCodeModes = body.capabilities.filter((item) => item.kind === "codeMode").map(capabilityRef);
+      setWorkflows(nextWorkflows);
+      setCodeModes(nextCodeModes);
+      const preferred = namespace === "product-b" ? "product-b.review@1" : "product.review@1";
+      setWorkflow((currentWorkflow) => {
+        const available = [...nextWorkflows, ...nextCodeModes];
+        if (available.includes(currentWorkflow)) return currentWorkflow;
+        if (available.includes(preferred)) return preferred;
+        return available[0] || "";
+      });
+    }).catch((reason: unknown) => onError(String(reason)));
+    if (namespace === "product-b") {
+      setGoal("Review item ITEM-01");
     } else {
-      setWorkflow("intake.recovery-review@1");
-      setGoal("Say where usr_17 left off on intake-recovery");
+      setGoal("Say where caller-01 left off on product-a");
     }
-  }, [productId]);
+  }, [namespace, onError]);
 
   return (
     <>
@@ -75,14 +94,14 @@ function RunsPage({ status, onError }: { status: Status | null; onError: (value:
       <h1>Start a run</h1>
       <p className="lede">The validator calls the same `/v1` routes a workbench or BFF uses. A completed assistant turn returns a selection, not props.</p>
       <section className="card">
-        <label>Product
-          <select value={productId} onChange={(event) => setProductId(event.target.value)}>
-            {(status?.products || ["intake-recovery", "store-pickup"]).map((id) => <option key={id}>{id}</option>)}
+        <label>Scope
+          <select value={namespace} onChange={(event) => setNamespace(event.target.value)}>
+            {(status?.namespaces || ["product-a", "product-b"]).map((id) => <option key={id}>{id}</option>)}
           </select>
         </label>
         <label>Workflow
           <select value={workflow} onChange={(event) => setWorkflow(event.target.value)}>
-            {(status?.workflows || [workflow]).map((id) => <option key={id}>{id}</option>)}
+            {[...workflows, ...codeModes].map((id) => <option key={id}>{id}</option>)}
           </select>
         </label>
         <label>Goal
@@ -93,12 +112,15 @@ function RunsPage({ status, onError }: { status: Status | null; onError: (value:
           onClick={() => {
             onError(null);
             api.start({
-              productId,
-              workflow,
+              scope: { namespace, corpus: "product" },
+              ...(codeModes.includes(workflow) ? { codeMode: workflow } : { workflow }),
               goal,
-              generation: productId === "intake-recovery" ? 42 : 7,
-              input: productId === "intake-recovery" ? { draftId: "drf_01" } : { sku: "SKU-01" },
-            }).then(setCurrent).catch((reason: unknown) => onError(String(reason)));
+              input: namespace === "product-a" ? { recordId: "rec_01" } : { sku: "SKU-01" },
+            }).then((run) => {
+              setEvents([]);
+              setCurrent(run);
+              watchRun(run.run_id, setCurrent, setEvents, onError);
+            }).catch((reason: unknown) => onError(String(reason)));
           }}
         >
           POST /v1/runs
@@ -109,7 +131,52 @@ function RunsPage({ status, onError }: { status: Status | null; onError: (value:
           <h2>{current.run_id} · {current.status}</h2>
           <p>Session {current.session_id} · generation {current.generation}</p>
           {current.output?.selection ? <pre>{JSON.stringify(current.output.selection, null, 2)}</pre> : null}
+          {current.output?.result ? <pre>{JSON.stringify(current.output.result, null, 2)}</pre> : null}
           {current.plan?.citations?.length ? <p>Citations: {current.plan.citations.join(", ")}</p> : null}
+          {current.progress?.currentStep?.text ? <p className="progress-text">{current.progress.currentStep.text}</p> : null}
+          {current.progress?.currentStep?.thought ? <pre className="thought">{current.progress.currentStep.thought}</pre> : null}
+          <ol className="timeline">
+            {(current.progress?.steps || current.plan?.steps || []).map((step) => {
+              const live = [...events].reverse().find((event) => event.stepId === step.id && (event.text || event.thought));
+              const status = "status" in step ? step.status : undefined;
+              return (
+                <li key={step.id}>
+                  <b>{step.id}</b> · {status || "pending"}
+                  {live?.text ? <div className="progress-text">{live.text}</div> : null}
+                  {live?.thought ? <pre className="thought">{live.thought}</pre> : null}
+                </li>
+              );
+            })}
+          </ol>
+          {current.status === "waiting" ? (
+            <div className="waiting">
+              {(current.waiting?.questions || []).length ? (
+                (current.waiting?.questions || []).map((question) => (
+                  <p key={question.id || question.prompt}>{question.prompt}</p>
+                ))
+              ) : (
+                <p>{current.waiting?.prompt || "This run needs information from you before it can continue."}</p>
+              )}
+              <label>Your answer
+                <textarea value={answer} onChange={(event) => setAnswer(event.target.value)} rows={3} />
+              </label>
+              <button
+                className="primary"
+                onClick={() => {
+                  onError(null);
+                  api.input(current.run_id, { answer, statement: answer, answers: { answer } })
+                    .then((run) => {
+                      setCurrent(run);
+                      setAnswer("");
+                      watchRun(run.run_id, setCurrent, setEvents, onError);
+                    })
+                    .catch((reason: unknown) => onError(String(reason)));
+                }}
+              >
+                POST /v1/runs/{current.run_id}/input
+              </button>
+            </div>
+          ) : null}
           <table>
             <thead><tr><th>Step</th><th>Status</th></tr></thead>
             <tbody>
@@ -123,12 +190,12 @@ function RunsPage({ status, onError }: { status: Status | null; onError: (value:
       <section className="card">
         <h2>Recent runs</h2>
         <table>
-          <thead><tr><th>Run</th><th>Product</th><th>Status</th></tr></thead>
+          <thead><tr><th>Run</th><th>Scope</th><th>Status</th></tr></thead>
           <tbody>
             {runs.map((run) => (
               <tr key={run.run_id}>
-                <td><button onClick={() => api.run(run.run_id).then(setCurrent).catch((reason: unknown) => onError(String(reason)))}>{run.run_id}</button></td>
-                <td>{run.product_id}</td>
+                <td><button onClick={() => api.run(run.run_id).then((body) => { setEvents([]); setCurrent(body); watchRun(body.run_id, setCurrent, setEvents, onError); }).catch((reason: unknown) => onError(String(reason)))}>{run.run_id}</button></td>
+                <td>{run.namespace || run.scope?.namespace || ""}</td>
                 <td>{run.status}</td>
               </tr>
             ))}
@@ -139,16 +206,23 @@ function RunsPage({ status, onError }: { status: Status | null; onError: (value:
   );
 }
 
-function RegistryPage({ onError }: { onError: (value: string | null) => void }) {
+function RegistryPage({ status, onError }: { status: Status | null; onError: (value: string | null) => void }) {
+  const [namespace, setNamespace] = useState("");
   const [items, setItems] = useState<Capability[]>([]);
   useEffect(() => {
-    api.registry().then((body) => setItems(body.capabilities)).catch((reason: unknown) => onError(String(reason)));
-  }, [onError]);
+    api.registry(namespace ? { namespace } : {}).then((body) => setItems(body.capabilities)).catch((reason: unknown) => onError(String(reason)));
+  }, [namespace, onError]);
   return (
     <>
       <p className="kicker">Capability registry</p>
       <h1>Published working set</h1>
       <p className="lede">A run pins versions from this set. Search is for planning. Dispatch uses resolve by name.</p>
+      <label>Scope
+        <select value={namespace} onChange={(event) => setNamespace(event.target.value)}>
+          <option value="">all</option>
+          {(status?.namespaces || []).map((id) => <option key={id}>{id}</option>)}
+        </select>
+      </label>
       <table>
         <thead><tr><th>Kind</th><th>Id</th><th>Version</th><th>Scope</th></tr></thead>
         <tbody>
@@ -157,7 +231,7 @@ function RegistryPage({ onError }: { onError: (value: string | null) => void }) 
               <td>{item.kind}</td>
               <td>{item.id}</td>
               <td>{item.version}</td>
-              <td>{item.productScope || "platform"}</td>
+              <td>{item.scope || "platform"}</td>
             </tr>
           ))}
         </tbody>
@@ -187,6 +261,42 @@ function DesignPage({ page, onError }: { page: string; onError: (value: string |
       <article className="docs" dangerouslySetInnerHTML={{ __html: renderMarkdown(source, page) }} />
     </>
   );
+}
+
+let watchAbort: AbortController | null = null;
+
+async function watchRun(
+  runId: string,
+  setCurrent: (run: Run) => void,
+  setEvents: (update: (current: RunEvent[]) => RunEvent[]) => void,
+  onError: (value: string | null) => void,
+) {
+  watchAbort?.abort();
+  watchAbort = new AbortController();
+  const signal = watchAbort.signal;
+  try {
+    const pump = (async () => {
+      for await (const event of api.events(runId, signal)) {
+        setEvents((current) => [...current, event]);
+        if (["run.completed", "run.failed", "run.cancelled", "input.requested"].includes(event.type)) {
+          setCurrent(await api.run(runId));
+        }
+      }
+    })();
+    const poll = (async () => {
+      for (let i = 0; i < 300; i += 1) {
+        const latest = await api.run(runId);
+        setCurrent(latest);
+        if (["waiting", "completed", "failed", "cancelled"].includes(latest.status)) return;
+        await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+    })();
+    await poll;
+    await Promise.race([pump, new Promise((resolve) => setTimeout(resolve, 250))]);
+    setCurrent(await api.run(runId));
+  } catch (reason: unknown) {
+    onError(reason instanceof Error ? reason.message : String(reason));
+  }
 }
 
 function parseRoute(): Route {

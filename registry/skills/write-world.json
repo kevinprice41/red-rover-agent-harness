@@ -1,0 +1,12 @@
+{
+  "id": "write-world",
+  "version": "1",
+  "kind": "skill",
+  "name": "Write world",
+  "description": "Write client, industry, and world-constraint documents from caller and industry knowledge.",
+  "scope": "",
+  "stage": "discovery",
+  "references": ["cite-generation@1", "understand-world@1", "understand-ontology@1"],
+  "enhances": ["factory.discovery"],
+  "text": "Write Client, Industry, Policy, Organization, Group, User, Role, and Permission documents in the product collections clients, industries, policies, organizations, groups, users, roles, and permissions. A client names identity and context, operatesIn an industry, represents an organization, and holds policies. A user belongsTo an organization, assumes a role, and interactsWith the product. A client ontology may subclass User. An industry names domain and practices. A policy names the rule and rationale, appliesTo the product, constrains requirements, and is derivedFrom evidence when a source exists. Use CLI, IND, WLD, ORG, GRP, USR, ROL, and PRM prefixes. Do not write foundation decisions or capabilities. Propose the documents. Do not write a graph edge."
+}

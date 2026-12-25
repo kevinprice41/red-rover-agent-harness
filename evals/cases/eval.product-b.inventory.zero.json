@@ -1,0 +1,18 @@
+{
+  "id": "eval.product-b.inventory.zero",
+  "version": "1",
+  "kind": "evaluationCase",
+  "scope": "product-b",
+  "run": {
+    "workflow": "product-b.inventory@1",
+    "goal": "Compose inventory"
+  },
+  "fixtures": ["fx.product-b.inventory.zero@1"],
+  "callerInput": [],
+  "assertions": [
+    {"kind": "fixtureOutput"},
+    {"kind": "importAllowList"},
+    {"kind": "generationPinned"},
+    {"kind": "noLoomWrite"}
+  ]
+}

@@ -27,21 +27,29 @@ flowchart LR
 | --- | --- |
 | [architecture.md](architecture.md) | Authority, processes, callers, and what stays outside the harness |
 | [composition.md](composition.md) | Domain, tools, agents, step types, workflows, skills, the registry, and the execution plan |
+| [code-mode.md](code-mode.md) | The `codeMode` registry item, OpenAPI contracts, Python libraries, and agent-generated scripts |
 | [knowledge.md](knowledge.md) | How a run reads the graph, how planning uses it, and where session memory lives |
-| [runtime.md](runtime.md) | Control plane, dispatch, sandbox, code mode, and model calls |
+| [ontology.md](ontology.md) | How a run reads the composed ontology and proposes product object versions |
+| [runtime.md](runtime.md) | Control plane, dispatch, sandbox, code mode execution, and model calls |
 | [application.md](application.md) | The `/v1` contract a workbench, a BFF, or the validator UI calls |
+| [glossary.md](glossary.md) | Scope, namespace, dial, collections, and the other harness terms |
 | [operations.md](operations.md) | Identity, Bedrock, telemetry, audit of a run, evaluation, and the first install |
 | [operations/local.md](operations/local.md) | Run the control plane and the validator against the seed registry |
 | [operations/deploy.md](operations/deploy.md) | Image, GitHub Actions, and EKS promotion |
 
-Namespace `agents` holds the control plane, the registry, the session service, the orchestrator, and the workers. LiteLLM stays in `inference`. The semantic gateway stays in `knowledge`. The product document service stays in `apps`.
+Namespace `agents` holds the control plane, the registry, the session service, the orchestrator, the evaluation service, and the workers. LiteLLM stays in `inference`. The semantic gateway stays in `knowledge`. The product document service stays in `apps`.
 
 ## What a first reader should keep
 
 | Idea | Meaning |
 | --- | --- |
-| One job, one caller | A run names one product, one generation, and one identity |
-| Pin before dispatch | Every capability on the plan has a version. Search hits are not executed |
+| One job, one caller | A run names one namespace, one generation, and one identity |
+| Scope then dial | The planner closes that namespace into the registry items the run may pin |
+| Produce then pin | The planner produces the workflow for this goal, then pins every capability. Search hits are not executed |
+| Optional tools | A tool is a registry component. An agent may name it. Other agents and workflows do not receive it |
+| Query the graph registry | Agents discover components, agents, skills, and solutions through `query-registry` and `registry.query` |
+| Code mode | A `codeMode` registry item names the APIs in scope and the skill used to generate scripts. The agent writes Python against those APIs |
 | Three memories | Knowledge, the plan, and the session stay on different write paths |
 | Selection, not props | The agent returns `{ component, version, entityId }`. The BFF loads the entity |
+| Ask the caller | The platform skill `ask-user` is loaded on every plan. The agent decides when required information is missing, the run waits, and `POST /v1/runs/{runId}/input` records the answer. A workflow may add a gate on that same wait |
 | No public ingress | Callers are in-cluster. The validator UI is how a person checks the service |

@@ -1,0 +1,12 @@
+{
+  "id": "web-research",
+  "version": "1",
+  "kind": "skill",
+  "name": "Web research",
+  "description": "Search and fetch public sources with criteria, then file SourceEvidence with kind web.",
+  "scope": "",
+  "stage": "discovery",
+  "references": ["cite-generation@1"],
+  "enhances": ["factory.discovery", "research.web-compose"],
+  "text": "Search the web for the discovery question. Pass criteria when the goal names them: includeDomains, excludeDomains, startDate, endDate, maxResults, location, and includeContent. Fetch the sources you will cite. When the goal needs several searches or a fetch-and-filter pass, generate a script against research.web-compose. File each source as SourceEvidence with kind web. Quote the excerpt. Do not invent a URL."
+}

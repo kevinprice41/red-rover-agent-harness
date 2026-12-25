@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 620" role="img" aria-labelledby="title desc">
+  <title id="title">Agents read and extend the ontology</title>
+  <desc id="desc">Discovery, design, and architecture runs read the composed ontology, then propose additive product objects. Foundation names stay immutable.</desc>
+  <rect width="1180" height="620" fill="#f4f6f8"/>
+  <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">Agents read and extend the ontology</text>
+  <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Each SDLC stage reads the current object pins, then proposes only the terms that stage needs.</text>
+
+  <g font-family="ui-sans-serif, system-ui, sans-serif">
+    <rect x="40" y="108" width="340" height="220" rx="8" fill="#1f3b57"/>
+    <text x="60" y="144" font-size="15" font-weight="650" fill="#ffffff">Discovery</text>
+    <text x="60" y="176" font-size="13" fill="#d5e4f2">ontology.read</text>
+    <text x="60" y="200" font-size="13" fill="#d5e4f2">Learn Requirement, satisfies, views</text>
+    <text x="60" y="224" font-size="13" fill="#d5e4f2">Propose concept RecordOwner</text>
+    <text x="60" y="248" font-size="13" fill="#d5e4f2">Do not invent a foundation class</text>
+    <text x="60" y="288" font-size="13" fill="#d5e4f2">Skill: understand-ontology</text>
+
+    <rect x="420" y="108" width="340" height="220" rx="8" fill="#3d6b4f"/>
+    <text x="440" y="144" font-size="15" font-weight="650" fill="#ffffff">Design</text>
+    <text x="440" y="176" font-size="13" fill="#dceee3">ontology.read again after discovery</text>
+    <text x="440" y="200" font-size="13" fill="#dceee3">See RecordOwner@1 and ownedBy@1</text>
+    <text x="440" y="224" font-size="13" fill="#dceee3">Propose subclass or experience verb</text>
+    <text x="440" y="248" font-size="13" fill="#dceee3">Cite current object versions</text>
+    <text x="440" y="288" font-size="13" fill="#dceee3">Skill: extend-ontology</text>
+
+    <rect x="800" y="108" width="340" height="220" rx="8" fill="#5c4d7a"/>
+    <text x="820" y="144" font-size="15" font-weight="650" fill="#ffffff">Architecture</text>
+    <text x="820" y="176" font-size="13" fill="#e6e0f0">ontology.read the merged set</text>
+    <text x="820" y="200" font-size="13" fill="#e6e0f0">Propose domain predicates</text>
+    <text x="820" y="224" font-size="13" fill="#e6e0f0">Propose product shapes</text>
+    <text x="820" y="248" font-size="13" fill="#e6e0f0">Keep foundation policy closed</text>
+    <text x="820" y="288" font-size="13" fill="#e6e0f0">Never write documentation/foundation</text>
+
+    <rect x="40" y="360" width="1100" height="220" rx="8" fill="#ffffff" stroke="#c5ced6"/>
+    <text x="60" y="396" font-size="15" font-weight="650" fill="#1b2430">What the run cites</text>
+    <text x="60" y="432" font-size="13" fill="#5b6775">ontology.read returns foundationObjectPins, productOntology.objects, and cites on product classes and predicates.</text>
+    <text x="60" y="456" font-size="13" fill="#5b6775">The run also cites the generation. The generation already pinned the object set used to publish the graph.</text>
+    <text x="60" y="480" font-size="13" fill="#5b6775">ontology.propose sends one object or a set of objects. The hub pins citations and advances only changed objects.</text>
+    <text x="60" y="516" font-size="13" fill="#5b6775">A proposal that names Requirement, satisfies, or a foundation key is refused. The agent then writes documents with the declared verbs.</text>
+    <text x="60" y="540" font-size="13" fill="#5b6775">Domain words that do not need a new class or verb stay in prose and in the document name field.</text>
+  </g>
+</svg>

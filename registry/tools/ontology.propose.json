@@ -1,0 +1,8 @@
+{
+  "id": "ontology.propose",
+  "version": "1",
+  "kind": "tool",
+  "name": "Propose ontology extension",
+  "description": "Write a new version of a product ontology object on the hub. The object version pins the versions it cites. Foundation ontology names stay immutable.",
+  "scope": ""
+}

@@ -1,0 +1,11 @@
+{
+  "id": "query-registry",
+  "version": "1",
+  "kind": "skill",
+  "name": "Query registry",
+  "description": "Discover components, agents, skills, and solutions from the graph registry before selecting one.",
+  "scope": "",
+  "references": ["cite-generation@1"],
+  "enhances": ["product.review", "product-b.review", "factory.coverage-plan", "factory.discovery", "factory.design", "factory.architecture", "product.assistant", "product.resolver", "product.analyst", "research.agent"],
+  "text": "Before selecting a component, agent, skill, or solution, call registry.query on the pinned generation in the run's scope. When the run has a stage, pass that stage so the registry returns only the kinds that stage may use. A platform query returns factory and installed entries. A product query also returns that product's solution entries. Use the hub id from the graph registry. Pin the executable harness capability separately. Do not treat a harness search hit as a graph registry entry."
+}

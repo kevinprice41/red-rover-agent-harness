@@ -1,4 +1,4 @@
-"""Pin a named workflow, or construct a plan from a goal and the gateway."""
+"""Dial the request scope, then pin a plan from that closed working set."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import Any
 from redrover_harness.ids import new_id
 from redrover_harness.knowledge import Knowledge
 from redrover_harness.registry import Registry, RegistryError
+from redrover_harness.scope import gateway_arguments, normalize_scope
 
 
 class PlanError(ValueError):
@@ -22,79 +23,145 @@ class Planner:
         self,
         *,
         goal: str,
-        product_id: str,
+        scope: dict[str, Any],
         generation: int,
         workflow: str | None,
         authorization: str | None = None,
         revision: int = 1,
         plan_id: str | None = None,
+        code_mode: str | None = None,
     ) -> dict[str, Any]:
-        if workflow:
-            aligned = self.registry.align(workflow)
-            steps = []
-            for step in aligned["workflow"].get("steps") or []:
-                resolved = self.registry.resolve(step["capability"])
-                steps.append(
-                    {
-                        "id": step["id"],
-                        "type": step["type"],
-                        "capability": f"{resolved['id']}@{resolved['version']}",
-                    }
-                )
-            citations = self._citations(product_id, generation, authorization)
-            return {
-                "planId": plan_id or new_id("pln"),
-                "revision": revision,
-                "goal": goal,
-                "productId": product_id,
-                "generation": generation,
-                "projectionVersion": generation,
-                "workflow": f"{aligned['workflow']['id']}@{aligned['workflow']['version']}",
-                "steps": steps,
-                "skills": [f"{item['id']}@{item['version']}" for item in aligned["skills"]],
-                "citations": citations,
-                "tools": aligned["tools"],
-            }
-        return self._from_goal(goal, product_id, generation, authorization, revision, plan_id)
-
-    def _from_goal(
-        self,
-        goal: str,
-        product_id: str,
-        generation: int,
-        authorization: str | None,
-        revision: int,
-        plan_id: str | None,
-    ) -> dict[str, Any]:
-        coverage = self.knowledge.call("coverage", {"productId": product_id, "generation": generation}, authorization)
-        validation = self.knowledge.call("get_validation", {"productId": product_id, "generation": generation}, authorization)
-        if int(coverage.get("projectionVersion") or 0) != generation:
-            raise PlanError(f"generation {generation} is not served")
-        citations = list(coverage.get("citations") or [])
-        unmet = list(coverage.get("unmetRequirements") or [])
-        citations.extend(unmet)
-        workflow = "intake.recovery-review@1" if product_id.startswith("intake") else "storefront.offer-review@1"
-        if "implement" in goal.lower() or "ready task" in goal.lower() or unmet:
-            workflow = "factory.coverage-plan@1"
+        closed = normalize_scope(scope)
+        closed["generation"] = generation
+        named = code_mode or workflow
+        dialed = self.registry.dial(closed, ref=named)
+        ref = named or self._select(goal, closed, dialed)
+        if not ref:
+            raise PlanError("no capability in the dialed scope matches this goal")
+        if named and not self._in_scope(named, closed):
+            raise PlanError(f"{named} is outside the dialed scope")
         try:
-            planned = self.plan(
-                goal=goal,
-                product_id=product_id,
-                generation=generation,
-                workflow=workflow,
-                authorization=authorization,
-                revision=revision,
-                plan_id=plan_id,
-            )
+            aligned = self.registry.align(ref)
         except RegistryError as exc:
             raise PlanError(str(exc)) from exc
-        planned["citations"] = sorted(set(citations + list(planned.get("citations") or [])))
-        planned["coverage"] = {"unmetRequirements": unmet, "derived": validation.get("derived")}
-        return planned
+        steps = self._produce_steps(aligned)
+        citations = self._citations(closed, generation, authorization)
+        skills = aligned["skills"]
+        skill_refs = [f"{item['id']}@{item['version']}" if isinstance(item, dict) else str(item) for item in skills]
+        code_modes = list(aligned.get("codeMode") or [])
+        if aligned["workflow"].get("kind") == "codeMode":
+            code_modes = [f"{aligned['workflow']['id']}@{aligned['workflow']['version']}"]
+        collections = dialed.get("collections") or aligned["workflow"].get("collections") or {}
+        if not collections.get("read") and not collections.get("write"):
+            agent_ref = next(iter(aligned.get("agents") or []), None)
+            if agent_ref:
+                collections = self.registry.resolve(agent_ref).get("collections") or collections
+        return {
+            "planId": plan_id or new_id("pln"),
+            "revision": revision,
+            "goal": goal,
+            "scope": closed,
+            "generation": generation,
+            "projectionVersion": generation,
+            "workflow": f"{aligned['workflow']['id']}@{aligned['workflow']['version']}",
+            "recipe": f"{aligned['workflow']['id']}@{aligned['workflow']['version']}",
+            "produced": True,
+            "steps": steps,
+            "skills": skill_refs,
+            "citations": citations,
+            "tools": aligned.get("tools") or [],
+            "codeMode": code_modes,
+            "contracts": aligned.get("contracts") or [],
+            "libraries": aligned.get("libraries") or [],
+            "scripts": aligned.get("scripts") or [],
+            "collections": collections,
+            "queries": dialed.get("queries") or [],
+            "gates": list(aligned["workflow"].get("gates") or []),
+            "stage": aligned["workflow"].get("stage") or self.registry.resolve(ref).get("stage"),
+        }
 
-    def _citations(self, product_id: str, generation: int, authorization: str | None) -> list[str]:
+    def _produce_steps(self, aligned: dict[str, Any]) -> list[dict[str, Any]]:
+        steps = []
+        for step in aligned["workflow"].get("steps") or []:
+            resolved = self.registry.resolve(step["capability"])
+            planned_step = {
+                "id": step["id"],
+                "type": step["type"] if resolved["kind"] != "codeMode" else "code",
+                "capability": f"{resolved['id']}@{resolved['version']}",
+            }
+            for key in ("predicate", "gate", "prompt", "after", "choices"):
+                if key in step:
+                    planned_step[key] = step[key]
+            steps.append(planned_step)
+        produced = self._plan_step_tools(aligned)
+        if not produced:
+            return steps
+        existing = {step["capability"] for step in steps}
+        inserts = [step for step in produced if step["capability"] not in existing]
+        if not inserts:
+            return steps
+        agent_at = next((index for index, step in enumerate(steps) if step["type"] == "agent"), len(steps))
+        return [*steps[:agent_at], *inserts, *steps[agent_at:]]
+
+    def _plan_step_tools(self, aligned: dict[str, Any]) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        for ref in aligned.get("tools") or []:
+            resolved = self.registry.resolve(ref)
+            if not resolved.get("planStep"):
+                continue
+            found.append(resolved)
+        found.sort(key=lambda item: (int(item.get("planOrder") or 1000), item["id"]))
+        return [
+            {
+                "id": str(item["id"]).replace(".", "_"),
+                "type": "tool",
+                "capability": f"{item['id']}@{item['version']}",
+            }
+            for item in found
+        ]
+
+    def _select(self, goal: str, scope: dict[str, Any], dialed: dict[str, Any]) -> str | None:
+        if scope.get("refs"):
+            return str(scope["refs"][0])
+        hits = [item for item in self.registry.search(goal, scope) if item.get("kind") in {"workflow", "codeMode", "agent"}]
+        hits.sort(key=lambda item: (-int(item.get("score") or 0), 0 if item.get("kind") in {"workflow", "codeMode"} else 1, item["id"]))
+        if hits:
+            best = hits[0]
+            return f"{best['id']}@{best['version']}"
+        visible = [
+            item
+            for item in dialed.get("visible") or []
+            if item.get("kind") in {"workflow", "codeMode", "agent"}
+        ]
+        if not visible:
+            return None
+        best = visible[0]
+        return f"{best['id']}@{best['version']}"
+
+    def _in_scope(self, ref: str, scope: dict[str, Any]) -> bool:
         try:
-            coverage = self.knowledge.call("coverage", {"productId": product_id, "generation": generation}, authorization)
+            resolved = self.registry.resolve(ref)
+        except RegistryError:
+            return False
+        visible = {f"{item['id']}@{item['version']}" for item in self.registry.list(scope)}
+        return f"{resolved['id']}@{resolved['version']}" in visible
+
+    def _citations(self, scope: dict[str, Any], generation: int, authorization: str | None) -> list[str]:
+        arguments = gateway_arguments(scope, {"generation": generation})
+        citations: list[str] = []
+        try:
+            coverage = self.knowledge.call("coverage", arguments, authorization)
+            if int(coverage.get("projectionVersion") or generation) != generation:
+                raise PlanError(f"generation {generation} is not served")
+            citations.extend(coverage.get("citations") or [])
+            citations.extend(coverage.get("unmetRequirements") or [])
+        except PlanError:
+            raise
         except Exception:
-            return []
-        return list(coverage.get("citations") or [])
+            pass
+        try:
+            registry = self.knowledge.call("query_registry", arguments, authorization)
+            citations.extend(item["id"] for item in registry.get("entries") or [] if item.get("id"))
+        except Exception:
+            pass
+        return sorted(set(citations))

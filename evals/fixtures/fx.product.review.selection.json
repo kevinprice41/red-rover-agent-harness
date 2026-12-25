@@ -1,0 +1,8 @@
+{
+  "id": "fx.product.review.selection",
+  "version": "1",
+  "kind": "evaluationFixture",
+  "expected": {
+    "selection": {"component": "CMP-01", "version": "1.0.0", "entityId": "rec_01"}
+  }
+}

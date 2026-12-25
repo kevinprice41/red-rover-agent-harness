@@ -1,0 +1,12 @@
+{
+  "id": "product.resolver",
+  "version": "1.0.0",
+  "kind": "agent",
+  "name": "Product resolver",
+  "description": "Identify the item the caller named.",
+  "scope": "product-b",
+  "tools": ["item.lookup@1.0.0", "item.read@1.2.0", "get_context@1", "registry.query@1"],
+  "skills": ["cite-generation@1", "query-registry@1"],
+  "modelAlias": "decision",
+  "outputSchema": {"component": "string", "version": "string", "entityId": "string"}
+}

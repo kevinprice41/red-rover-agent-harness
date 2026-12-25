@@ -1,0 +1,24 @@
+{
+  "id": "research.web-compose",
+  "version": "1.0.0",
+  "kind": "codeMode",
+  "name": "Compose web research",
+  "description": "Generate a script that searches public sources with criteria, fetches pages, and returns cited sources.",
+  "match": ["web-compose", "criteria search", "cite web sources"],
+  "scope": "",
+  "stage": "discovery",
+  "apis": [
+    {"library": "web@1.0.0", "contract": "web.openapi@1.0.0"}
+  ],
+  "skills": ["generate-script@1"],
+  "inputSchema": {
+    "query": "string",
+    "includeDomains": "string[]",
+    "excludeDomains": "string[]",
+    "startDate": "string",
+    "endDate": "string",
+    "maxResults": "integer"
+  },
+  "outputSchema": {"sources": "array"},
+  "modelAlias": "reasoning"
+}

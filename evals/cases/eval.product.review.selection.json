@@ -1,0 +1,21 @@
+{
+  "id": "eval.product.review.selection",
+  "version": "1",
+  "kind": "evaluationCase",
+  "scope": "product-a",
+  "run": {
+    "workflow": "product.review@1",
+    "goal": "Say where caller-01 left off",
+    "input": {"recordId": "rec_01"}
+  },
+  "fixtures": ["fx.product.review.selection@1"],
+  "callerInput": [],
+  "outputSchema": {"selection": "object"},
+  "assertions": [
+    {"kind": "outputSchema", "schema": {"selection": "object"}},
+    {"kind": "toolChosen", "capability": "experience.select@1"},
+    {"kind": "cites", "hubId": "doc:product:{namespace}:FLOW-01"},
+    {"kind": "generationPinned"},
+    {"kind": "noLoomWrite"}
+  ]
+}

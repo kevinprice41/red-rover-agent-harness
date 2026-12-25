@@ -1,0 +1,20 @@
+{
+  "id": "workspace.agent",
+  "version": "1.0.0",
+  "kind": "agent",
+  "name": "Workspace agent",
+  "description": "Read, edit, diff, and verify files in the run workspace when the goal needs that work.",
+  "scope": "",
+  "match": ["workspace file", "patch workspace", "verify workspace"],
+  "tools": [
+    "workspace.read@1",
+    "workspace.patch@1",
+    "workspace.diff@1",
+    "verify.run@1",
+    "get_document@1",
+    "document.propose@1"
+  ],
+  "skills": ["cite-generation@1", "workspace-edit@1"],
+  "modelAlias": "decision",
+  "outputSchema": {"statement": "string", "citations": "array"}
+}

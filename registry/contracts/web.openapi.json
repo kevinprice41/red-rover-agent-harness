@@ -1,0 +1,95 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Web research", "version": "1.0.0"},
+  "paths": {
+    "/v1/web/search": {
+      "post": {
+        "operationId": "web.search",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                  "query": {"type": "string"},
+                  "objective": {"type": "string"},
+                  "includeDomains": {"type": "array", "items": {"type": "string"}},
+                  "excludeDomains": {"type": "array", "items": {"type": "string"}},
+                  "startDate": {"type": "string"},
+                  "endDate": {"type": "string"},
+                  "maxResults": {"type": "integer"},
+                  "location": {"type": "string"},
+                  "includeContent": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Normalized search hits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["title", "url", "snippet", "kind"],
+                    "properties": {
+                      "title": {"type": "string"},
+                      "url": {"type": "string"},
+                      "snippet": {"type": "string"},
+                      "publishedDate": {"type": "string"},
+                      "kind": {"type": "string"}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/web/fetch": {
+      "post": {
+        "operationId": "web.fetch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["url"],
+                "properties": {
+                  "url": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One fetched source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["url", "title", "excerpt", "kind"],
+                  "properties": {
+                    "url": {"type": "string"},
+                    "title": {"type": "string"},
+                    "excerpt": {"type": "string"},
+                    "publishedDate": {"type": "string"},
+                    "kind": {"type": "string"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

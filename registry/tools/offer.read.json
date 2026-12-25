@@ -1,9 +1,0 @@
-{
-  "id": "offer.read",
-  "version": "1.2.0",
-  "kind": "tool",
-  "name": "Read offer",
-  "description": "Read one storefront offer envelope.",
-  "productScope": "store-pickup",
-  "inputSchema": {"offerId": "string"}
-}

@@ -36,9 +36,9 @@ Long-lived AWS keys stay out of GitHub secrets. The workflow uses OIDC.
 
 ## Cluster objects
 
-GitOps namespace `agents` holds the control plane, registry, session service, orchestrator, and review worker. The control plane is `harness.agents.svc:8080`. Gateway, LiteLLM, and document-hub URLs are cluster DNS.
+GitOps namespace `agents` holds the control plane, registry, session service, orchestrator, review worker, and evaluation service. The control plane is `harness.agents.svc:8080`. Callers use `/v1/evals` on that address. The evaluation service is `eval.agents.svc:8080`. Gateway, LiteLLM, and document-hub URLs are cluster DNS.
 
-ClickHouse users `agents_writer` and `agents_reader` join the existing `clickhouse-users` secret. Passwords stay in Secrets Manager.
+ClickHouse users `agents_writer`, `agents_reader`, `evals_writer`, and `evals_reader` join the existing `clickhouse-users` secret. Passwords stay in Secrets Manager.
 
 ## Rollback
 

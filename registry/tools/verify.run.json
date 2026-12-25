@@ -1,0 +1,10 @@
+{
+  "id": "verify.run",
+  "version": "1",
+  "kind": "tool",
+  "name": "Run verify check",
+  "description": "Run one named check against the run workspace and return a deterministic outcome.",
+  "scope": "",
+  "planStep": true,
+  "planOrder": 40
+}

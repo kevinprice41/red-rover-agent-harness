@@ -1,0 +1,11 @@
+{
+  "id": "eval.product.review",
+  "version": "1",
+  "kind": "evaluation",
+  "name": "Assistant turn selection",
+  "scope": "product-a",
+  "target": {"kind": "workflow", "ref": "product.review@1"},
+  "cases": ["eval.product.review.selection@1"],
+  "modelAlias": "staging",
+  "pass": {"minPassRate": 1.0}
+}

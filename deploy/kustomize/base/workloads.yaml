@@ -30,6 +30,12 @@ metadata:
   name: worker
   namespace: agents
 ---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eval
+  namespace: agents
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -79,6 +85,8 @@ spec:
               value: http://registry.agents.svc:8080
             - name: SESSION_URL
               value: http://session.agents.svc:8080
+            - name: EVAL_URL
+              value: http://eval.agents.svc:8080
             - name: CLICKHOUSE_HOST
               value: clickhouse-data.data.svc.cluster.local
             - name: CLICKHOUSE_USER
@@ -463,6 +471,105 @@ metadata:
 spec:
   selector:
     app.kubernetes.io/name: worker
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eval
+  namespace: agents
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: eval
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: eval
+        app.kubernetes.io/part-of: harness
+        red-rover.io/component: harness-eval
+    spec:
+      serviceAccountName: eval
+      automountServiceAccountToken: false
+      nodeSelector:
+        workload: app
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: eval
+          image: red-rover/harness:pin-at-release
+          args: ["eval"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: STORE_BACKEND
+              value: clickhouse
+            - name: REQUIRE_AUTH
+              value: "true"
+            - name: HARNESS_URL
+              value: http://harness.agents.svc:8080
+            - name: GATEWAY_URL
+              value: http://semantic-gateway.knowledge.svc:8080
+            - name: CLICKHOUSE_HOST
+              value: clickhouse-data.data.svc.cluster.local
+            - name: CLICKHOUSE_USER
+              value: evals_writer
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: clickhouse-users
+                  key: evals_writer
+            - name: ENVIRONMENT_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: environmentId
+            - name: ISSUER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: issuerUrl
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: eval
+  namespace: agents
+spec:
+  selector:
+    app.kubernetes.io/name: eval
   ports:
     - name: http
       port: 8080

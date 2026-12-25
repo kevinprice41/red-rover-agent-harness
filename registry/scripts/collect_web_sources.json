@@ -1,0 +1,18 @@
+{
+  "id": "collect_web_sources",
+  "version": "1.0.0",
+  "kind": "script",
+  "name": "Collect web sources",
+  "description": "Search with criteria, fetch matching pages, and return cited sources.",
+  "scope": "",
+  "language": "python",
+  "libraries": ["web@1.0.0"],
+  "inputSchema": {
+    "query": "string",
+    "includeDomains": "string[]",
+    "startDate": "string",
+    "maxResults": "integer"
+  },
+  "outputSchema": {"sources": "array"},
+  "sourceFile": "scripts/collect_web_sources.py"
+}

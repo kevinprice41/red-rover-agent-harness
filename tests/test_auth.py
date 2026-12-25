@@ -14,11 +14,11 @@ def test_product_scope():
     settings = Settings(REQUIRE_AUTH=True, ENVIRONMENT_ID="local", ISSUER_URL="")
     caller = authenticate(
         settings,
-        "Bearer " + _token({"sub": "agent", "environment": "local", "products": ["intake-recovery"]}),
+        "Bearer " + _token({"sub": "agent", "environment": "local", "products": ["product-a"]}),
     )
-    authorize_product(caller, "intake-recovery")
+    authorize_product(caller, "product-a")
     try:
-        authorize_product(caller, "store-pickup")
+        authorize_product(caller, "product-b")
         raise AssertionError("foreign product should fail")
     except AuthError as exc:
         assert exc.status == 403

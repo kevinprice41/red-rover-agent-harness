@@ -1,0 +1,8 @@
+{
+  "id": "inventory.read",
+  "version": "1.0.0",
+  "kind": "tool",
+  "name": "Read inventory",
+  "description": "Read units for one item.",
+  "scope": "product-b"
+}

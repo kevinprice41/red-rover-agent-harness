@@ -1,0 +1,13 @@
+{
+  "id": "compare_inventory",
+  "version": "1.1.0",
+  "kind": "script",
+  "name": "Compare inventory",
+  "description": "Return item ids whose units are zero.",
+  "scope": "product-b",
+  "language": "python",
+  "libraries": ["domain.inventory@1.2.0"],
+  "inputSchema": {"itemId": "string"},
+  "outputSchema": {"empty": "boolean", "units": "integer", "itemIds": "string[]"},
+  "sourceFile": "scripts/compare_inventory.py"
+}

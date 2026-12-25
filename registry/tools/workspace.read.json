@@ -1,0 +1,10 @@
+{
+  "id": "workspace.read",
+  "version": "1",
+  "kind": "tool",
+  "name": "Read workspace file",
+  "description": "Read one file from the run workspace.",
+  "scope": "",
+  "planStep": true,
+  "planOrder": 10
+}

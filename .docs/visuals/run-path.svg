@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 420" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 440" role="img" aria-labelledby="title desc">
   <title id="title">Assistant turn path</title>
-  <desc id="desc">The BFF starts a run. The worker reads a draft. The agent returns a component selection. The BFF loads the entity and emits A2UI.</desc>
-  <rect width="1100" height="420" fill="#f4f6f8"/>
+  <desc id="desc">The BFF starts a run. The worker reads a draft. The agent returns a component selection, or the run waits for caller input. The BFF loads the entity and emits A2UI.</desc>
+  <rect width="1100" height="440" fill="#f4f6f8"/>
   <text x="40" y="42" font-family="ui-sans-serif, system-ui, sans-serif" font-size="22" font-weight="650" fill="#1b2430">First acceptance path · assistant turn</text>
   <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">The model’s message is a selection. The BFF fills props from the domain service.</text>
   <g font-family="ui-sans-serif, system-ui, sans-serif">
@@ -13,16 +13,17 @@
     <text x="278" y="182" font-size="12" fill="#d5e4f2">Pin generation 42</text>
     <rect x="480" y="120" width="180" height="90" rx="8" fill="#3d6b4f"/>
     <text x="498" y="158" font-size="14" font-weight="650" fill="#ffffff">Worker</text>
-    <text x="498" y="182" font-size="12" fill="#dceee3">draft.read</text>
+    <text x="498" y="182" font-size="12" fill="#dceee3">MCP tool</text>
     <rect x="700" y="120" width="180" height="90" rx="8" fill="#8a5a2b"/>
     <text x="718" y="158" font-size="14" font-weight="650" fill="#ffffff">Agent</text>
-    <text x="718" y="182" font-size="12" fill="#f3e6d6">RecoveryCard · drf_01</text>
+    <text x="718" y="182" font-size="12" fill="#f3e6d6">component · entityId</text>
     <rect x="920" y="120" width="140" height="90" rx="8" fill="#5c4d7a"/>
     <text x="938" y="158" font-size="14" font-weight="650" fill="#ffffff">BFF</text>
     <text x="938" y="182" font-size="12" fill="#e6e0f0">Load entity</text>
-    <rect x="40" y="260" width="1020" height="110" rx="8" fill="#2c5274"/>
-    <text x="60" y="300" font-size="15" font-weight="650" fill="#ffffff">What the caller receives</text>
-    <text x="60" y="328" font-size="13" fill="#d5e4f2">{ "component": "RecoveryCard", "version": "1.0.0", "entityId": "drf_01" }</text>
-    <text x="60" y="352" font-size="13" fill="#d5e4f2">If that object contains price or other props, the BFF discards them and loads the entity again.</text>
+    <rect x="40" y="260" width="1020" height="130" rx="8" fill="#2c5274"/>
+    <text x="60" y="296" font-size="15" font-weight="650" fill="#ffffff">What the caller receives</text>
+    <text x="60" y="324" font-size="13" fill="#d5e4f2">{ "component": "{component}", "version": "1.0.0", "entityId": "{entityId}" }</text>
+    <text x="60" y="348" font-size="13" fill="#d5e4f2">If that object contains price or other props, the BFF discards them and loads the entity again.</text>
+    <text x="60" y="372" font-size="13" fill="#d5e4f2">If the agent still needs information, status is waiting and the BFF posts the answer to /v1/runs/{runId}/input.</text>
   </g>
 </svg>

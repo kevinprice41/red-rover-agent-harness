@@ -1,8 +1,0 @@
-{
-  "id": "stock.read",
-  "version": "1.0.0",
-  "kind": "tool",
-  "name": "Read stock",
-  "description": "Read units for one offer.",
-  "productScope": "store-pickup"
-}

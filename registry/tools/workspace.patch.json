@@ -1,0 +1,10 @@
+{
+  "id": "workspace.patch",
+  "version": "1",
+  "kind": "tool",
+  "name": "Patch workspace file",
+  "description": "Write one file in the run workspace.",
+  "scope": "",
+  "planStep": true,
+  "planOrder": 20
+}

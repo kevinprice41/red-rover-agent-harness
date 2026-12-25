@@ -1,0 +1,6 @@
+{
+  "id": "fx.product-b.inventory.zero",
+  "version": "1",
+  "kind": "evaluationFixture",
+  "expected": {"itemIds": ["ITEM-01"]}
+}

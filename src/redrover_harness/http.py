@@ -5,15 +5,17 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from redrover_harness.auth import authenticate
+from redrover_harness.auth import authenticate, authorize_scope
 from redrover_harness.config import Settings, load_settings
 from redrover_harness.control import http_error
 from redrover_harness.metrics import READY, REQUESTS, metrics_payload
 from redrover_harness.runtime import Harness, build_harness
+from redrover_harness.scope import parse_scope
+from redrover_harness.telemetry import instrument_app
 
 
 def _health(app: FastAPI, process: str, ready_fn) -> None:
@@ -53,33 +55,58 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
     harness = harness or build_harness(settings or load_settings())
     app = FastAPI(title="Red Rover harness control plane", docs_url=None, redoc_url=None)
     app.state.harness = harness
-    _health(app, harness.settings.process or "control", lambda: harness.store.ping() and harness.registry.ping())
+    _health(app, harness.settings.process or "control", lambda: harness.store.ping() and harness.registry.ping() and harness.evals.ping())
 
     @app.get("/v1/status")
     def status() -> dict[str, Any]:
         return harness.control.status()
 
-    @app.get("/v1/registry")
-    def registry(productId: str | None = None, kind: str | None = None, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    @app.post("/v1/registry")
+    def registry(body: dict[str, Any] | None = None, authorization: str | None = Header(default=None)) -> dict[str, Any]:
         caller = _caller(harness, authorization)
-        if productId:
-            try:
-                from redrover_harness.auth import authorize_product
+        try:
+            scope = parse_scope(body or {})
+            authorize_scope(caller, scope)
+            kind = str((body or {}).get("kind") or "") or None
+            include_all = not scope.get("namespace") and not scope.get("refs")
+            return {
+                "digest": harness.registry.digest(),
+                "scope": scope,
+                "capabilities": harness.registry.list(scope, kind=kind, include_all=include_all),
+            }
+        except Exception as exc:
+            _raise(exc)
+            raise
 
-                authorize_product(caller, productId)
-            except Exception as exc:
-                _raise(exc)
-        return {"digest": harness.registry.digest(), "capabilities": harness.registry.list(product_id=productId, kind=kind)}
+    @app.post("/v1/registry/search")
+    def registry_search(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            scope = parse_scope(body)
+            authorize_scope(caller, scope)
+            query = str(body.get("query") or body.get("q") or scope.get("query") or "")
+            return {"scope": scope, "hits": harness.registry.search(query, scope)}
+        except Exception as exc:
+            _raise(exc)
+            raise
 
-    @app.get("/v1/registry/search")
-    def registry_search(q: str = "", productId: str | None = None, authorization: str | None = Header(default=None)) -> dict[str, Any]:
-        _caller(harness, authorization)
-        return {"hits": harness.registry.search(q, product_id=productId)}
+    @app.post("/v1/registry/dial")
+    def registry_dial(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            scope = parse_scope(body)
+            authorize_scope(caller, scope)
+            return harness.registry.dial(scope, ref=body.get("ref"))
+        except Exception as exc:
+            _raise(exc)
+            raise
 
     @app.post("/v1/registry/resolve")
     def registry_resolve(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
-        _caller(harness, authorization)
+        caller = _caller(harness, authorization)
         try:
+            if body.get("scope") is not None:
+                authorize_scope(caller, parse_scope(body))
             ref = str(body.get("ref") or "")
             if body.get("align"):
                 return harness.registry.align(ref)
@@ -99,18 +126,18 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
             raise
 
     @app.post("/v1/runs")
-    def start_run(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    def start_run(body: dict[str, Any], authorization: str | None = Header(default=None)) -> JSONResponse:
         caller = _caller(harness, authorization)
         try:
-            return harness.control.start_run(caller, body)
+            return JSONResponse(harness.control.start_run(caller, body, wait=False), status_code=202)
         except Exception as exc:
             _raise(exc)
             raise
 
     @app.get("/v1/runs")
-    def list_runs(productId: str | None = None, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    def list_runs(authorization: str | None = Header(default=None)) -> dict[str, Any]:
         caller = _caller(harness, authorization)
-        return {"runs": harness.control.list_runs(caller, productId)}
+        return {"runs": harness.control.list_runs(caller)}
 
     @app.get("/v1/runs/{run_id}")
     def get_run(run_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
@@ -122,19 +149,54 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
             raise
 
     @app.get("/v1/runs/{run_id}/events")
-    def run_events(run_id: str, authorization: str | None = Header(default=None)) -> StreamingResponse:
+    def run_events(
+        run_id: str,
+        request: Request,
+        after: int | None = None,
+        follow: bool = True,
+        authorization: str | None = Header(default=None),
+    ) -> StreamingResponse:
         caller = _caller(harness, authorization)
         try:
-            events = harness.control.events(caller, run_id)
+            harness.control.get_run(caller, run_id)
         except Exception as exc:
             _raise(exc)
             raise
+        start = after
+        if start is None:
+            header = request.headers.get("last-event-id")
+            start = int(header) if header and header.isdigit() else 0
 
         def stream():
             import json
 
-            for event in events:
-                yield f"data: {json.dumps(event)}\n\n"
+            cursor = int(start or 0)
+            idle = 0
+            while True:
+                events = harness.control.events(caller, run_id, after=cursor)
+                if not events and follow:
+                    events = harness.control.follow_events(caller, run_id, after=cursor, timeout=15.0)
+                if not events:
+                    idle += 1
+                    run = harness.control.get_run(caller, run_id)
+                    if not follow or run.get("status") in {"completed", "failed", "cancelled"}:
+                        break
+                    if run.get("status") == "waiting":
+                        yield ": ping\n\n"
+                    if idle >= 40:
+                        break
+                    continue
+                idle = 0
+                for event in events:
+                    cursor = int(event.get("seq") or cursor)
+                    yield f"id: {cursor}\ndata: {json.dumps(event)}\n\n"
+                run = harness.control.get_run(caller, run_id)
+                if not follow and not harness.control.events(caller, run_id, after=cursor):
+                    break
+                if follow and run.get("status") in {"completed", "failed", "cancelled"}:
+                    leftover = harness.control.events(caller, run_id, after=cursor)
+                    if not leftover:
+                        break
 
         return StreamingResponse(stream(), media_type="text/event-stream")
 
@@ -147,11 +209,20 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
             _raise(exc)
             raise
 
-    @app.post("/v1/runs/{run_id}/gates")
-    def decide_gate(run_id: str, body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    @app.post("/v1/runs/{run_id}/input")
+    def provide_input(run_id: str, body: dict[str, Any], authorization: str | None = Header(default=None)) -> JSONResponse:
         caller = _caller(harness, authorization)
         try:
-            return harness.control.decide_gate(caller, run_id, str(body.get("statement") or "owner decided"))
+            return JSONResponse(harness.control.provide_input(caller, run_id, body, wait=False), status_code=202)
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.post("/v1/runs/{run_id}/gates")
+    def decide_gate(run_id: str, body: dict[str, Any], authorization: str | None = Header(default=None)) -> JSONResponse:
+        caller = _caller(harness, authorization)
+        try:
+            return JSONResponse(harness.control.provide_input(caller, run_id, body, wait=False), status_code=202)
         except Exception as exc:
             _raise(exc)
             raise
@@ -165,6 +236,8 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
             _raise(exc)
             raise
 
+    _eval_routes(app, harness)
+
     @app.get("/api/docs")
     def docs_index() -> dict[str, Any]:
         return {
@@ -172,6 +245,7 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
                 "README.md",
                 "architecture.md",
                 "composition.md",
+                "code-mode.md",
                 "knowledge.md",
                 "runtime.md",
                 "operations.md",
@@ -202,6 +276,126 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
         def index() -> FileResponse:
             return FileResponse(web_root / "index.html")
 
+    instrument_app(app)
+    return app
+
+
+def _eval_routes(app: FastAPI, harness: Harness) -> None:
+    @app.post("/v1/evals")
+    def publish_eval(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            return harness.evals.publish(caller, body)
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.get("/v1/evals")
+    def list_evals(
+        namespace: str | None = None,
+        generation: int | None = None,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            scope = {"namespace": namespace or "", "generation": generation}
+            return {"evaluations": harness.evals.list_definitions(caller, scope)}
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.post("/v1/evals/list")
+    def list_evals_post(body: dict[str, Any] | None = None, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            scope = parse_scope(body or {})
+            return {"evaluations": harness.evals.list_definitions(caller, scope)}
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.get("/v1/evals/runs")
+    def list_eval_runs(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            return {"runs": harness.evals.list_executions(caller)}
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.post("/v1/evals/compare")
+    def compare_evals(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            return harness.evals.compare(caller, body)
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.get("/v1/evals/runs/{eval_run_id}")
+    def get_eval_run(eval_run_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            return harness.evals.get_execution(caller, eval_run_id)
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.get("/v1/evals/runs/{eval_run_id}/cases")
+    def list_eval_cases(eval_run_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            return {"cases": harness.evals.list_cases(caller, eval_run_id)}
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.get("/v1/evals/runs/{eval_run_id}/cases/{case_id}")
+    def get_eval_case(eval_run_id: str, case_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            return harness.evals.get_case(caller, eval_run_id, case_id)
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.post("/v1/evals/runs/{eval_run_id}/cancel")
+    def cancel_eval_run(eval_run_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            return harness.evals.cancel(caller, eval_run_id)
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.get("/v1/evals/{evaluation_id}")
+    def get_eval(evaluation_id: str, version: str | None = None, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            return harness.evals.get_definition(caller, evaluation_id, version)
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    @app.post("/v1/evals/{evaluation_id}/runs")
+    def start_eval(evaluation_id: str, body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            return harness.evals.start(caller, evaluation_id, body)
+        except Exception as exc:
+            _raise(exc)
+            raise
+
+    instrument_app(app)
+    return app
+
+
+def eval_app(settings: Settings | None = None, harness: Harness | None = None) -> FastAPI:
+    harness = harness or build_harness(settings or load_settings())
+    app = FastAPI(title="Red Rover evaluation service", docs_url=None, redoc_url=None)
+    _health(app, "eval", harness.evals.ping)
+    _eval_routes(app, harness)
+    instrument_app(app)
     return app
 
 
@@ -210,15 +404,34 @@ def registry_app(settings: Settings | None = None, harness: Harness | None = Non
     app = FastAPI(title="Red Rover capability registry", docs_url=None, redoc_url=None)
     _health(app, "registry", harness.registry.ping)
 
-    @app.get("/v1/registry")
-    def registry(productId: str | None = None, kind: str | None = None) -> dict[str, Any]:
-        return {"digest": harness.registry.digest(), "capabilities": harness.registry.list(product_id=productId, kind=kind)}
+    @app.post("/v1/registry")
+    def registry(body: dict[str, Any] | None = None) -> dict[str, Any]:
+        scope = parse_scope(body or {})
+        kind = str((body or {}).get("kind") or "") or None
+        include_all = not scope.get("namespace") and not scope.get("refs")
+        return {
+            "digest": harness.registry.digest(),
+            "scope": scope,
+            "capabilities": harness.registry.list(scope, kind=kind, include_all=include_all),
+        }
+
+    @app.post("/v1/registry/search")
+    def registry_search(body: dict[str, Any]) -> dict[str, Any]:
+        scope = parse_scope(body)
+        query = str(body.get("query") or body.get("q") or scope.get("query") or "")
+        return {"scope": scope, "hits": harness.registry.search(query, scope)}
+
+    @app.post("/v1/registry/dial")
+    def registry_dial(body: dict[str, Any]) -> dict[str, Any]:
+        scope = parse_scope(body)
+        return harness.registry.dial(scope, ref=body.get("ref"))
 
     @app.post("/v1/registry/resolve")
     def resolve(body: dict[str, Any]) -> dict[str, Any]:
         ref = str(body.get("ref") or "")
         return harness.registry.align(ref) if body.get("align") else harness.registry.resolve(ref)
 
+    instrument_app(app)
     return app
 
 
@@ -240,6 +453,7 @@ def session_app(settings: Settings | None = None, harness: Harness | None = None
             "checkpoints": [],
         }
 
+    instrument_app(app)
     return app
 
 
@@ -252,6 +466,7 @@ def worker_app(settings: Settings | None = None, harness: Harness | None = None)
     def execute(body: dict[str, Any]) -> dict[str, Any]:
         return harness.worker.execute(body["step"], body["run"], body.get("prior") or {})
 
+    instrument_app(app)
     return app
 
 
@@ -259,4 +474,5 @@ def orchestrator_app(settings: Settings | None = None, harness: Harness | None =
     harness = harness or build_harness(settings or load_settings())
     app = FastAPI(title="Red Rover orchestrator", docs_url=None, redoc_url=None)
     _health(app, "orchestrator", harness.store.ping)
+    instrument_app(app)
     return app

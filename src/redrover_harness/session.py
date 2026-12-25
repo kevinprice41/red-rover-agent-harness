@@ -6,6 +6,7 @@ from typing import Any
 
 from redrover_harness.auth import Caller
 from redrover_harness.ids import new_id
+from redrover_harness.scope import normalize_scope
 from redrover_harness.store import MemoryStore, utcnow
 
 
@@ -17,25 +18,30 @@ class SessionService:
     def __init__(self, store: MemoryStore) -> None:
         self.store = store
 
-    def open(self, caller: Caller, product_id: str, environment_id: str) -> dict[str, Any]:
+    def open(self, caller: Caller, scope: dict[str, Any] | str, environment_id: str) -> dict[str, Any]:
+        closed = normalize_scope(scope if isinstance(scope, dict) else {"namespace": scope})
+        namespace = str(closed.get("namespace") or "")
         row = {
             "session_id": new_id("ses"),
             "environment_id": environment_id,
-            "product_id": product_id,
+            "scope": closed,
+            "namespace": namespace,
+            "product_id": namespace,
             "caller_sub": caller.subject,
             "status": "open",
             "created_at": utcnow(),
         }
         return self.store.put_session(row)
 
-    def require(self, session_id: str, caller: Caller, product_id: str | None = None) -> dict[str, Any]:
+    def require(self, session_id: str, caller: Caller, namespace: str | None = None) -> dict[str, Any]:
         row = self.store.get_session(session_id)
         if not row:
             raise KeyError(session_id)
         if row["caller_sub"] != caller.subject:
             raise SessionError("session belongs to another caller")
-        if product_id and row["product_id"] != product_id:
-            raise SessionError("session belongs to another product")
+        session_namespace = str(row.get("namespace") or row.get("product_id") or "")
+        if namespace and session_namespace != namespace:
+            raise SessionError("session belongs to another scope")
         return row
 
     def record_turn(self, session_id: str, run_id: str, text: str) -> dict[str, Any]:
@@ -78,8 +84,9 @@ class SessionService:
             "factId": new_id("fct"),
             "sessionId": session["session_id"],
             "session_id": session["session_id"],
-            "productId": session["product_id"],
-            "product_id": session["product_id"],
+            "scope": session.get("scope") or {"namespace": session.get("namespace") or session.get("product_id")},
+            "namespace": session.get("namespace") or session.get("product_id"),
+            "product_id": session.get("namespace") or session.get("product_id"),
             "generation": generation,
             "statement": statement,
             "citations": citations,

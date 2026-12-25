@@ -6,7 +6,7 @@
   <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">A run enters through the control plane. JetStream dispatches. The worker executes. Model calls leave through LiteLLM.</text>
   <g font-family="ui-sans-serif, system-ui, sans-serif">
     <rect x="40" y="110" width="1020" height="64" rx="8" fill="#1f3b57"/>
-    <text x="60" y="148" font-size="15" font-weight="650" fill="#ffffff">04 · Control plane · runs, capability registry, identity</text>
+    <text x="60" y="148" font-size="15" font-weight="650" fill="#ffffff">04 · Control plane · runs, caller input, capability registry, identity</text>
     <rect x="40" y="186" width="1020" height="64" rx="8" fill="#2c5274"/>
     <text x="60" y="224" font-size="15" font-weight="650" fill="#ffffff">03 · Messaging · step.ready, step.completed, session checkpoint</text>
     <rect x="40" y="262" width="1020" height="64" rx="8" fill="#3d6b4f"/>

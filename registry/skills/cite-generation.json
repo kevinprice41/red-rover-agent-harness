@@ -4,8 +4,8 @@
   "kind": "skill",
   "name": "Cite generation",
   "description": "Cite the hub ids and the generation the plan used.",
-  "productScope": "",
+  "scope": "",
   "references": [],
-  "enhances": ["intake.recovery-review", "storefront.offer-review"],
+  "enhances": ["product.review", "product-b.review", "factory.discovery", "factory.design", "factory.architecture"],
   "text": "Name the hub ids and the projectionVersion. Do not treat a session fact as coverage."
 }

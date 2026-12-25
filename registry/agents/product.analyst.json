@@ -1,0 +1,12 @@
+{
+  "id": "product.analyst",
+  "version": "1.1.0",
+  "kind": "agent",
+  "name": "Product analyst",
+  "description": "Explain a record or availability gap.",
+  "scope": "product-b",
+  "tools": ["inventory.read@1.0.0", "compare_inventory@1.1.0", "registry.query@1"],
+  "skills": ["cite-generation@1", "query-registry@1"],
+  "modelAlias": "decision",
+  "outputSchema": {"component": "string", "version": "string", "entityId": "string"}
+}

@@ -1,0 +1,12 @@
+{
+  "id": "write-architecture",
+  "version": "1",
+  "kind": "skill",
+  "name": "Write architecture",
+  "description": "Write technical design from the stack, data model, design system, and existing architecture.",
+  "scope": "",
+  "stage": "architecture",
+  "references": ["cite-generation@1", "query-registry@1", "understand-ontology@1", "extend-ontology@1"],
+  "enhances": ["factory.architecture"],
+  "text": "Read the ontology, the world policies that apply to this product, then the flows, requirements, existing decisions, specifications, domain operations, services, and the pinned capabilities and foundation decisions. Write a Decision that conformsTo the foundation decisions and the world policies, and is informedBy the flows. Write the Specification, DomainOperation, and Service the decision governs. Name technology, interfaces, and data. Use declared predicates. When the product domain needs a term the foundation does not name, propose an additive product extension. Propose the documents. Do not write a graph edge."
+}

@@ -1,0 +1,23 @@
+{
+  "id": "eval.factory.discovery.wait",
+  "version": "1",
+  "kind": "evaluationCase",
+  "scope": "product-a",
+  "run": {
+    "workflow": "factory.discovery@1",
+    "goal": "discover requirements for the owner open path"
+  },
+  "fixtures": ["fx.factory.discovery.wait@1"],
+  "callerInput": [
+    {
+      "answer": "The owner still cannot finish the open path.",
+      "answers": {"answer": "The owner still cannot finish the open path."}
+    }
+  ],
+  "assertions": [
+    {"kind": "waitResume"},
+    {"kind": "toolChosen", "capability": "web.search@1"},
+    {"kind": "generationPinned"},
+    {"kind": "noLoomWrite"}
+  ]
+}

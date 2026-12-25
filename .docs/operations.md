@@ -4,18 +4,19 @@ A run is an application event the cluster can already see: identity at the edge,
 
 ## 1. Identity
 
-Keycloak realm `red-rover` remains the broker. The BFF exchanges the caller’s token for the audiences the run needs. The control plane verifies issuer, audience, expiry, environment, and product scope before it writes a session.
+Keycloak realm `red-rover` remains the broker. The BFF exchanges the caller’s token for the audiences the run needs. The control plane verifies issuer, audience, expiry, environment, and that the token includes the run namespace before it writes a session.
 
 | Hop | Token |
 | --- | --- |
 | Browser to BFF | Caller access token, audience `bff` |
 | BFF to control plane | Same caller, audience `harness` |
 | Worker to MCP | Delegated caller, audience of the domain service |
-| Worker to semantic gateway | Caller token, product scope, generation on the call |
+| Script library to BFF or domain | Same delegated caller. The generated client attaches it. The script does not |
+| Worker to semantic gateway | Caller token, namespace mapped to gateway `productId`, generation on the call |
 | Worker to LiteLLM | Workload identity of the worker plus run id. The caller is an attribute, not a Bedrock principal |
 | LiteLLM to Bedrock | `model-gateway` Pod Identity. Application profile ARN. Guardrail |
 
-The delegated caller is what Cedar sees. A worker token that names only the harness is refused by the domain service. Human owners still authorize schema acceptance, production promotion, and exceptional customer actions. Those gates are session facts with `source: human-gate`.
+The delegated caller is what Cedar sees. A worker token that names only the harness is refused by the domain service. When a run needs information from the caller, the answer is a session fact with `source: caller-input`. A workflow gate uses the same fact.
 
 Capability credentials for OpenShell are short-lived and audience-bound. They are not written to Git, labels, or telemetry.
 
@@ -44,11 +45,11 @@ The four signals stay the cluster’s signals. The harness exports OTLP to `coll
 | Signal | Harness use |
 | --- | --- |
 | Trace | Spans `harness.run`, `harness.plan`, `harness.step`, `harness.tool`, `harness.script`, `harness.model`. Child of the BFF or workbench span |
-| Log | Structured line with run id, step id, attempt id, product. No tokens, no prompts, no tool payloads |
+| Log | Structured line with run id, step id, attempt id, namespace. No tokens, no prompts, no tool payloads |
 | Metric | Run duration, queue lag, step failures, sandbox start, LiteLLM throttle, gateway `hydration.bound` as seen by the worker |
 | Audit | Section 4 |
 
-Span attributes that are allowed: `red-rover.run_id`, `red-rover.step_id`, `red-rover.product_id`, `red-rover.generation`, `red-rover.capability`, `red-rover.decision`. Span attributes that are refused: bearer token, prompt, completion, entity field values.
+Span attributes that are allowed: `red-rover.run_id`, `red-rover.step_id`, `red-rover.namespace`, `red-rover.generation`, `red-rover.capability`, `red-rover.decision`. Span attributes that are refused: bearer token, prompt, completion, entity field values.
 
 JetStream headers carry `traceparent`. The collector drops `authorization` headers, as it already does. Exemplars on the run-duration histogram open the Tempo trace.
 
@@ -62,11 +63,13 @@ A log record is an audit row when it carries `red-rover.record=audit`. The colle
 
 | Producer | Action | Attributes kept | Left out |
 | --- | --- | --- | --- |
-| Control plane | `run.accept`, `run.deny`, `run.cancel` | subject, actor, product, run id, decision, policy version (registry digest) | Token |
-| Orchestrator | `step.dispatch`, `gate.wait`, `gate.decide` | run id, step id, capability, decision | Step payload |
+| Control plane | `run.accept`, `run.deny`, `run.cancel` | subject, actor, namespace, run id, decision, policy version (registry digest) | Token |
+| Evaluation service | `eval.publish`, `eval.accept`, `eval.case.start`, `eval.score`, `eval.complete`, `eval.cancel` | actor, eval run id, case run id, evaluation version, namespace, generation, registry digest, decision | Token, prompt, completion, fixture body |
+| Orchestrator | `step.dispatch`, `input.requested`, `input.received` | run id, step id, capability, decision | Step payload |
 | Worker | `tool.call` | run id, tool, resource when the resource is a hub id or entity id, decision | Envelope body |
+| Worker | `script.run` | run id, script digest, libraries used, decision | Source, intermediate rows, envelope body |
 | Document service, on `document.propose` | `document.write` | subject, actor, hub id, version id, decision | Markdown body |
-| LiteLLM | model usage | model id, tokens, latency, throttle, client, product, run id | Prompt and completion |
+| LiteLLM | model usage | model id, tokens, latency, throttle, client, namespace, run id | Prompt and completion |
 | Domain service | `authorize` | The attributes the storage design already lists | Request bodies |
 | Semantic runtime | `reconcile` | Unchanged. The decision observer still ignores this action | Document bodies |
 
@@ -78,14 +81,15 @@ An investigator reconstructs a run in this order: audit rows by run id, Tempo tr
 
 ## 5. Evaluation
 
-A harness release is evaluated before its registry digest is promoted.
+A harness release is evaluated before its registry digest is promoted. Callers publish definitions, start executions, and read scores on `/v1/evals`. The evaluation service stores those records. Each case is a scoped harness run. Case-run interactions stay on audit and session rows. Evaluation lifecycle actions `eval.publish`, `eval.accept`, `eval.case.start`, `eval.score`, and `eval.complete` extend that audit trail with `evalRunId`.
 
 | Path | What it proves |
 | --- | --- |
-| Kubernetes Job | Versioned fixtures from `agents/eval/`. Staging model alias. Isolated tool fixtures. Output schema and tool choice. A failed assertion fails the Job |
-| Recorded run | One synthetic assistant turn and one factory plan against `intake-recovery` on a non-production generation |
+| `/v1/evals` execution | Versioned fixtures. Staging model alias. Isolated tool fixtures. Output schema and tool choice. A failed assertion fails the execution |
+| Recorded run | One synthetic assistant turn and one factory plan against a non-production namespace generation. A factory run that still needs caller information waits, then completes after the case posts `/v1/runs/{runId}/input` |
+| Script fixture | Pinned OpenAPI digest, library versions, input, and expected output. A script that imports a library the fixture omitted fails the case |
 
-Fixtures pin the cases, the model alias, the skill versions, and the workflow revision. The Job uses the same control plane contract as a caller. It does not call LiteLLM from the test runner’s own identity.
+Fixtures pin the cases, the model alias, the skill versions, and the workflow revision. The evaluation service uses the same control plane contract as a caller. It does not call LiteLLM from its own identity.
 
 LangSmith, MLflow, and an external experiment tracker stay off this profile. Traces already land in Tempo.
 
@@ -101,6 +105,7 @@ Promotion of a capability version is a registry publication after the Job succee
 | Worker lease lost | Retry, new attempt id | Status `running` |
 | Domain `409` | Checkpoint the problem JSON. Plan may `replan` | The conflict |
 | LiteLLM throttle | Capped retry before any token is streamed to the caller | Delay, then failure |
+| Agent asks for caller input | `waiting`. Checkpoint retained | The questions. Resume with `POST /v1/runs/{runId}/input` |
 | Guardrail block | Step `failed` | The guardrail’s blocked message, no completion |
 | Session service down | Worker does not ack | Redelivery |
 | OpenShell create timeout | Reconcile inventory, then retry | Status `running` or `failed` |
@@ -115,11 +120,12 @@ The cluster review already leaves namespace `agents` and the KEDA JetStream scal
 | --- | --- | --- |
 | 1 | ClickHouse users `agents_writer` and `agents_reader`, database `agents` | Session insert succeeds. `knowledge_reader` has no grant on `agents` |
 | 2 | Session service, registry, planner, control plane, orchestrator in `agents` | `POST /v1/runs` with a bad token fails. A good token writes a session. A published workflow resolves by name |
-| 3 | Network policy follow-ons in [runtime.md](runtime.md) | Worker reaches MCP, gateway, LiteLLM, session service. Worker cannot reach Bedrock or ClickHouse |
+| 3 | Network policy follow-ons in [runtime.md](runtime.md) | Worker reaches MCP, gateway, LiteLLM, session service, and the BFF when a pinned library names that read. Worker cannot reach Bedrock or ClickHouse |
 | 4 | Stream `RUN` and the KEDA ScaledObject | A published `step.ready` starts a worker |
-| 5 | Evaluation Job and the assistant-turn fixture | `draft.read` returns an envelope. The BFF emits A2UI from `{ component, version, entityId }` |
-| 6 | OpenShell tag | Sandbox policy allows only the run’s capability endpoints. Direct Bedrock from the sandbox fails |
-| 7 | Factory planner fixture | Plan revision cites `coverage` hub ids at the pinned generation. No Loom write occurs |
+| 5 | Evaluation Job and the assistant-turn fixture | The product MCP tool returns an envelope. The BFF emits A2UI from `{ component, version, entityId }` |
+| 6 | Seed `codeMode` item, `generate-script`, `ask-user`, contracts, libraries, and `compare_inventory` as Python | The registry returns `product.inventory-compose` with its APIs and skill. Align loads `ask-user@1`. A published script returns filtered ids. A script that imports `httpx` fails to load |
+| 7 | OpenShell tag | Sandbox policy allows only the run’s capability endpoints. Direct Bedrock from the sandbox fails |
+| 8 | Factory planner fixture | Plan revision cites `coverage` hub ids at the pinned generation. No Loom write occurs. A run that still needs caller information returns `waiting` and completes after the input route |
 
 AWS follow-ons: the worker uses no Pod Identity. The session service and the registry publisher need S3 on `agents/` of the environment bucket, through the gateway endpoint, with roles scoped to `agents/sessions/` and `agents/registry/`. ClickHouse access stays on those services’ Kubernetes secrets. Document writes still enter through the product document service.
 

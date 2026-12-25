@@ -1,0 +1,10 @@
+{
+  "id": "workspace.diff",
+  "version": "1",
+  "kind": "tool",
+  "name": "Diff workspace",
+  "description": "Show workspace changes against the bound revision.",
+  "scope": "",
+  "planStep": true,
+  "planOrder": 30
+}

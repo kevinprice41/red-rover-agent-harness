@@ -1,0 +1,24 @@
+{
+  "id": "web.search",
+  "version": "1",
+  "kind": "tool",
+  "name": "Search the web",
+  "description": "Search public sources for a discovery or industry question using criteria such as domains, dates, and result count.",
+  "scope": "",
+  "stage": "discovery",
+  "inputSchema": {
+    "query": "string",
+    "objective": "string",
+    "includeDomains": "string[]",
+    "excludeDomains": "string[]",
+    "startDate": "string",
+    "endDate": "string",
+    "maxResults": "integer",
+    "location": "string",
+    "includeContent": "string"
+  },
+  "outputSchema": {
+    "query": "string",
+    "hits": "array"
+  }
+}

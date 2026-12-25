@@ -1,0 +1,6 @@
+{
+  "id": "fx.factory.discovery.wait",
+  "version": "1",
+  "kind": "evaluationFixture",
+  "expected": {"statement": "string"}
+}

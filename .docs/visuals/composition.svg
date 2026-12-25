@@ -6,17 +6,17 @@
   <text x="40" y="68" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#5b6775">Each layer names only the layer beneath it. The planner’s output is one plan whose references are pinned versions.</text>
   <g font-family="ui-sans-serif, system-ui, sans-serif">
     <rect x="80" y="100" width="940" height="52" rx="8" fill="#1f3b57"/>
-    <text x="100" y="132" font-size="15" font-weight="650" fill="#ffffff">01 · Domain services · storefront, intake, catalog, inventory</text>
+    <text x="100" y="132" font-size="15" font-weight="650" fill="#ffffff">01 · Domain services · the product bounded contexts</text>
     <rect x="80" y="164" width="940" height="52" rx="8" fill="#2c5274"/>
-    <text x="100" y="196" font-size="15" font-weight="650" fill="#ffffff">02 · Tools and scripts · offer.read, draft.read, get_context, compare_stock</text>
+    <text x="100" y="196" font-size="15" font-weight="650" fill="#ffffff">02 · Tools and scripts · product MCP tools, get_context, approved scripts</text>
     <rect x="80" y="228" width="940" height="52" rx="8" fill="#3d6b4f"/>
-    <text x="100" y="260" font-size="15" font-weight="650" fill="#ffffff">03 · Agents · catalog resolver, inventory analyst, recovery assistant</text>
+    <text x="100" y="260" font-size="15" font-weight="650" fill="#ffffff">03 · Agents · product agents and factory agents</text>
     <rect x="80" y="292" width="940" height="52" rx="8" fill="#3f6f8c"/>
     <text x="100" y="324" font-size="15" font-weight="650" fill="#ffffff">04 · Step types · think, condition, tool, agent, replan</text>
     <rect x="80" y="356" width="940" height="52" rx="8" fill="#8a5a2b"/>
-    <text x="100" y="388" font-size="15" font-weight="650" fill="#ffffff">05 · Workflows · intake.recovery-review@1, storefront.offer-review@1</text>
+    <text x="100" y="388" font-size="15" font-weight="650" fill="#ffffff">05 · Workflows · pinned product and factory workflows</text>
     <rect x="80" y="420" width="940" height="52" rx="8" fill="#5c4d7a"/>
-    <text x="100" y="452" font-size="15" font-weight="650" fill="#ffffff">06 · Skills · cite-generation@1, owner-only-resume@1</text>
+    <text x="100" y="452" font-size="15" font-weight="650" fill="#ffffff">06 · Skills · ask-user@1, cite-generation@1, query-registry@1</text>
     <rect x="80" y="484" width="940" height="52" rx="8" fill="#4a5560"/>
     <text x="100" y="516" font-size="15" font-weight="650" fill="#ffffff">07 · Registry · search, align, resolve by pinned name</text>
     <rect x="80" y="548" width="940" height="52" rx="8" fill="#1f3b57"/>

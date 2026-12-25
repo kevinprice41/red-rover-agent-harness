@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "red-rover-agent-harness"
 version = "0.1.0"
-description = "Red Rover agent harness: control plane, registry, session service, orchestrator, and worker"
+description = "Red Rover agent harness: control plane, registry, session service, orchestrator, worker, and evaluation service"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -19,6 +19,11 @@ dependencies = [
   "PyJWT[crypto]>=2.9",
   "httpx>=0.27",
   "prometheus-client>=0.21",
+  "opentelemetry-api>=1.46.2",
+  "opentelemetry-sdk>=1.46.2",
+  "opentelemetry-exporter-otlp-proto-grpc>=1.46.2",
+  "opentelemetry-instrumentation-fastapi>=0.67b2",
+  "opentelemetry-instrumentation-logging>=0.67b2",
 ]
 
 [project.optional-dependencies]

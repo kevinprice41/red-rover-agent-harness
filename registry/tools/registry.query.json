@@ -1,0 +1,9 @@
+{
+  "id": "registry.query",
+  "version": "1",
+  "kind": "tool",
+  "name": "Query graph registry",
+  "description": "List components, agents, skills, and solutions from the published generation.",
+  "scope": "",
+  "skills": ["query-registry@1"]
+}

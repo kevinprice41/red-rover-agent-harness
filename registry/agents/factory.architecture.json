@@ -1,0 +1,39 @@
+{
+  "id": "factory.architecture",
+  "version": "1.0.0",
+  "kind": "agent",
+  "name": "Product architecture",
+  "description": "Write technical architecture from the world policies, the stack, data models, design system, and the architecture already published for the product.",
+  "scope": "",
+  "stage": "architecture",
+  "collections": {
+    "read": ["product", "clients", "industries", "policies", "organizations", "groups", "users", "roles", "permissions", "features", "objectives", "journeys", "interactions", "preferences", "outcomes", "requirements", "product-design", "components", "architecture", "specifications", "interfaces", "domain", "services"],
+    "write": ["architecture", "specifications", "interfaces", "domain", "services"]
+  },
+  "writes": [
+    {"collection": "architecture", "type": "Decision", "prefix": "ADR"},
+    {"collection": "interfaces", "type": "Interface", "prefix": "IF"},
+    {"collection": "specifications", "type": "Specification", "prefix": "SPEC"},
+    {"collection": "domain", "type": "DomainOperation", "prefix": "OP"},
+    {"collection": "services", "type": "Service", "prefix": "SVC"}
+  ],
+  "match": ["architect", "architecture", "specification", "stack"],
+  "foundation": ["decisions", "stack", "contracts"],
+  "tools": [
+    "get_document@1",
+    "get_context@1",
+    "search@1",
+    "query_stage@1",
+    "get_neighborhood@1",
+    "coverage@1",
+    "get_validation@1",
+    "registry.query@1",
+    "registry.get@1",
+    "ontology.read@1",
+    "ontology.propose@1",
+    "document.propose@1"
+  ],
+  "skills": ["cite-generation@1", "query-registry@1", "understand-ontology@1", "understand-world@1", "extend-ontology@1", "write-architecture@1"],
+  "modelAlias": "reasoning",
+  "outputSchema": {"documents": "array", "citations": "array"}
+}

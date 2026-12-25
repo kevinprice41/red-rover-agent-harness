@@ -1,0 +1,13 @@
+{
+  "id": "product.composer",
+  "version": "1.0.0",
+  "kind": "agent",
+  "name": "Product composer",
+  "description": "Generate a script over the APIs named on a codeMode item.",
+  "scope": "product-b",
+  "tools": ["registry.query@1"],
+  "codeMode": ["product.inventory-compose@1.0.0"],
+  "skills": ["cite-generation@1", "query-registry@1"],
+  "modelAlias": "decision",
+  "outputSchema": {"itemIds": "string[]"}
+}

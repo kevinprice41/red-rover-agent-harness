@@ -77,4 +77,9 @@ button.primary {
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 14px; }
 pre { white-space: pre-wrap; background: var(--elevated); padding: 12px; border-radius: 8px; }
+.waiting { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.timeline { margin: 12px 0 0; padding-left: 18px; }
+.timeline li { margin: 8px 0; }
+.progress-text { color: var(--muted); margin: 4px 0; }
+.thought { color: var(--cyan); font-size: 13px; }
 .docs img { max-width: 100%; background: #f4f6f8; border-radius: 8px; }
