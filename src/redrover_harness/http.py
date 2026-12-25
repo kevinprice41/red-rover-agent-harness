@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -50,10 +51,19 @@ def _raise(exc: Exception) -> None:
     raise HTTPException(status_code=status, detail=message) from exc
 
 
+def _catalog_receipt(app: FastAPI, harness: Harness) -> None:
+    @app.get("/catalog-receipt")
+    def catalog_receipt() -> dict[str, str]:
+        harness.registry.refresh()
+        return {"packageDigest": harness.registry.package_digest, "hubCommit": os.environ.get("HUB_CATALOG_COMMIT", "")}
+
+
 def control_app(settings: Settings | None = None, harness: Harness | None = None) -> FastAPI:
     harness = harness or build_harness(settings or load_settings())
     app = FastAPI(title="Red Rover harness control plane", docs_url=None, redoc_url=None)
     app.state.harness = harness
+    if harness.settings.process == "all":
+        _catalog_receipt(app, harness)
     _health(app, harness.settings.process or "control", lambda: harness.store.ping() and harness.registry.ping() and harness.evals.ping())
 
     @app.get("/v1/status")
@@ -64,12 +74,14 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
     def registry(body: dict[str, Any] | None = None, authorization: str | None = Header(default=None)) -> dict[str, Any]:
         caller = _caller(harness, authorization)
         try:
+            harness.registry.refresh()
             scope = parse_scope(body or {})
             authorize_scope(caller, scope)
             kind = str((body or {}).get("kind") or "") or None
             include_all = not scope.get("namespace") and not scope.get("refs")
             return {
                 "digest": harness.registry.digest(),
+                "packageDigest": harness.registry.package_digest,
                 "scope": scope,
                 "capabilities": harness.registry.list(scope, kind=kind, include_all=include_all),
             }
@@ -119,7 +131,7 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
         _caller(harness, authorization)
         try:
             ref = f"{capability_id}@{version}" if version else capability_id
-            return harness.registry.resolve(ref) if "@" in ref else harness.registry.get(ref)
+            return harness.registry.resolve(ref) if "@" in ref else {k: v for k, v in harness.registry.get(ref).items() if k != "_source"}
         except Exception as exc:
             _raise(exc)
             raise
@@ -397,6 +409,7 @@ def registry_app(settings: Settings | None = None, harness: Harness | None = Non
 
     @app.post("/v1/registry")
     def registry(body: dict[str, Any] | None = None) -> dict[str, Any]:
+        harness.registry.refresh()
         scope = parse_scope(body or {})
         kind = str((body or {}).get("kind") or "") or None
         include_all = not scope.get("namespace") and not scope.get("refs")
@@ -451,6 +464,7 @@ def session_app(settings: Settings | None = None, harness: Harness | None = None
 def worker_app(settings: Settings | None = None, harness: Harness | None = None) -> FastAPI:
     harness = harness or build_harness(settings or load_settings())
     app = FastAPI(title="Red Rover harness worker", docs_url=None, redoc_url=None)
+    _catalog_receipt(app, harness)
     _health(app, "worker", harness.registry.ping)
 
     @app.post("/v1/steps")

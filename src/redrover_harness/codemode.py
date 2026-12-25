@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 from redrover_harness.config import Settings
@@ -158,13 +157,10 @@ class CodeMode:
         return fixture
 
     def _published_source(self, script: dict[str, Any]) -> str:
-        relative = str(script.get("sourceFile") or "")
-        if not relative:
-            raise CodeModeError(f"script {script['id']} has no sourceFile")
-        path = Path(self.settings.registry_dir) / relative
-        if not path.exists():
-            raise CodeModeError(f"script source {relative} is missing")
-        return path.read_text(encoding="utf-8")
+        stored = self.registry.get(f"{script['id']}@{script['version']}")
+        if "_source" not in stored:
+            raise CodeModeError(f"script {script['id']} has no published source")
+        return stored["_source"]
 
     def _check_output(self, schema: dict[str, Any], result: Any) -> None:
         if not schema:

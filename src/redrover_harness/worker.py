@@ -8,7 +8,8 @@ from typing import Any
 from redrover_harness.audit import emit_audit
 from redrover_harness.codemode import CodeMode
 from redrover_harness.config import Settings
-from redrover_harness.factory_docs import propose_documents
+from redrover_harness.document_context import DocumentContext
+from redrover_harness.factory_docs import propose_authored_documents, propose_documents
 from redrover_harness.ids import new_id
 from redrover_harness.models import ModelError, Models
 from redrover_harness.progress import Progress, completion_text
@@ -37,6 +38,10 @@ class Worker:
             self.codemode.progress = progress
 
     def execute(self, step: dict[str, Any], run: dict[str, Any], prior: dict[str, Any]) -> dict[str, Any]:
+        with self.registry.pin(run.get("catalogDigest")):
+            return self._execute(step, run, prior)
+
+    def _execute(self, step: dict[str, Any], run: dict[str, Any], prior: dict[str, Any]) -> dict[str, Any]:
         attempt_id = new_id("atm")
         step_type = step["type"]
         if step_type == "tool":
@@ -153,6 +158,20 @@ class Worker:
         code_modes = list(agent.get("codeMode") or [])
         skills = self._skill_docs(run, agent)
         writes = bool((agent.get("collections") or {}).get("write") or agent.get("writes"))
+        context = None
+        if agent.get("documentContext"):
+            if "get_document@1" not in allowed or "get_document@1" not in self._plan_tools(run):
+                raise RuntimeError("Pinned document read capability is required")
+            if "stage" not in prior:
+                if "query_stage@1" not in allowed or "query_stage@1" not in self._plan_tools(run):
+                    raise RuntimeError("Pinned stage query capability is required")
+                args = gateway_arguments(run["scope"])
+                args.update(stage=agent["stage"], generation=run["generation"])
+                prior = {**prior, "stage": self.tools.invoke("query_stage@1", args, run.get("token"))}
+            context = DocumentContext(agent["documentContext"], self.tools, run, prior)
+            if not context.select():
+                ids = ", ".join(context.required) or "none in this generation"
+                return self._waiting(run, step, source="agent", prompt=f"Which requirement IDs should guide this design? Available: {ids}")
         if code_modes and not writes:
             if not self.codemode:
                 raise RuntimeError("code mode is not configured")
@@ -172,31 +191,36 @@ class Worker:
             alias = str(agent.get("modelAlias") or self.settings.litellm_model)
             self._model_started(run, step, alias)
             try:
-                parsed = self.models.complete_json(
-                    alias=alias,
-                    system=self._agent_system(agent, skills),
-                    user=json.dumps(
-                        {
-                            "agent": agent,
-                            "goal": run.get("goal"),
-                            "scope": run.get("scope"),
-                            "generation": run.get("generation"),
-                            "input": run.get("input") or {},
-                            "allowedTools": sorted(allowed),
-                            "prior": prior,
-                            "facts": run.get("facts") or [],
-                            "skills": [{"id": skill["id"], "text": skill.get("text")} for skill in skills],
-                        },
-                        default=str,
-                    ),
-                    on_thought=lambda delta: self._thought(run, step, delta),
-                    reasoning=alias == "reasoning",
-                )
+                prompt = {
+                    "agent": agent, "goal": run.get("goal"), "scope": run.get("scope"),
+                    "generation": run.get("generation"), "input": run.get("input") or {},
+                    "allowedTools": sorted(allowed), "prior": prior, "facts": run.get("facts") or [],
+                    "skills": [{"id": skill["id"], "text": skill.get("text")} for skill in skills],
+                }
+
+                def complete(user):
+                    return self.models.complete_json(
+                        alias=alias, system=self._agent_system(agent, skills), user=user,
+                        on_thought=lambda delta: self._thought(run, step, delta), reasoning=alias == "reasoning",
+                    )
+
+                parsed = context.complete(complete, prompt) if context else complete(json.dumps(prompt, default=str))
             except ModelError:
-                if not writes:
+                if not writes or agent.get("authoredDocuments"):
                     raise
             if parsed is not None:
                 self._model_completed(run, step, alias)
+                if context and parsed.get("needsInput"):
+                    return self._waiting(run, step, source="agent", prompt=parsed.get("prompt") or "Please clarify the design brief.",
+                                         questions=parsed.get("questions"))
+                if agent.get("authoredDocuments"):
+                    if "document.propose@1" not in allowed or "document.propose@1" not in self._plan_tools(run):
+                        raise RuntimeError("Pinned document proposal capability is required")
+                    written = propose_authored_documents(self.tools, agent, run, parsed.get("documents"))
+                    accepted = [item for item in written if item["accepted"]]
+                    return {"agent": step["capability"], "written": written, "documents": accepted,
+                            "sourceCitations": list(context.sources) if context else [], "statement": parsed.get("statement"),
+                            "allowedTools": sorted(allowed)}
                 requested = self._requested_input(parsed, run, step)
                 if requested:
                     return requested
@@ -221,6 +245,8 @@ class Worker:
                 if writes:
                     return self._finish_writes(agent, run, prior, allowed, result)
                 return result
+        if agent.get("authoredDocuments"):
+            raise RuntimeError("A configured model is required to author documents")
         requested = self._local_request(agent, run, prior, skills, step)
         if requested:
             return requested

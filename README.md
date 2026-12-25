@@ -1,5 +1,7 @@
 # Red Rover agent harness
 
+[Refresh the executable catalog and replay pinned runs](.docs/operations/local.md#catalog-refresh-and-replay).
+
 Official repository for the Red Rover agent harness: the design of a run, the capability registry, session memory, and the control plane that manages the harness on the cluster.
 
 A caller names a goal and a scope. The scope is the namespace and the generation. The harness dials that namespace into the registry items the run may use, produces a workflow for that goal, pins those capabilities into an execution plan, and runs the plan under the caller’s identity. Factory agents, coding agents, and the assistant inside a released product use the same harness. When an agent still needs information from the caller, the run waits and the same run continues after the caller posts the answer. Knowledge stays in the [document hub](https://github.com/kevinprice41/red-rover-hub) and the [semantic knowledge engine](https://github.com/kevinprice41/red-rover-graph). The harness reads those stores. It does not author them.

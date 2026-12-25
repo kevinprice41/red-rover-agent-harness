@@ -1,5 +1,7 @@
 # Agent harness
 
+[Refresh the executable catalog and replay pinned runs](operations/local.md#catalog-refresh-and-replay).
+
 The harness is how a Red Rover environment accepts a goal, builds a plan from registered components, and runs that plan under a caller’s identity. Factory agents, coding agents, and the assistant inside a released product use the same harness.
 
 The concept is the agentic-harness chapter of the Red Rover design narrative. This folder is the hosted design of that concept on the cluster, the [document hub](https://github.com/kevinprice41/red-rover-hub), and the [semantic knowledge engine](https://github.com/kevinprice41/red-rover-graph).

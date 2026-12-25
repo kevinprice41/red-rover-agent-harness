@@ -81,3 +81,18 @@ Checks:
 `scripts/local-build.sh` builds `red-rover/harness:local`, imports it into the k3d cluster named `red-rover`, and applies `deploy/local`. That overlay runs the harness processes in namespace `agents` against local ClickHouse, the semantic gateway, the document hub, and LiteLLM in `inference`. Local `all` mode colocates evaluations on the control plane.
 
 The full laptop environment is started from `red-rover-local`.
+
+## Catalog refresh and replay
+
+A local Hub checkout is recognized by `registry-pages.json` next to the `registry/` directory. On new plans, registry listing and receipt checks, the harness checks the catalog for changed files. It builds a candidate, resolves libraries and checks references before switching the active snapshot. Existing version strings are opaque. Publish changed behavior or script bytes under a new reference. A duplicate or conflicting reference fails the candidate load.
+
+The plan's `catalogDigest` pins the exact package, including JSON descriptors, OpenAPI files and Python sources. A worker uses the pinned script bytes. Local snapshots and immutable reference digests live in `.hydration/catalogs.sqlite` alongside the Hub registry. Set `REGISTRY_HISTORY_DIR` for another persistent location. A waiting run needs its original catalog after a process restart. Keep that directory across restarts and grant access only to the harness. Older plans without a catalog digest retain their previous behavior.
+
+When running the graph on 8080, start the all-in-one harness on a separate port:
+
+```bash
+.venv/bin/python -m redrover_harness all --port 8083
+curl -s http://127.0.0.1:8083/catalog-receipt
+```
+
+The receipt includes `packageDigest` and, for a promoted image, `hubCommit`. The existing registry `digest` describes the resolved registry view. A checkout hash, a published Hub page and a graph generation each provide different evidence from the worker receipt.

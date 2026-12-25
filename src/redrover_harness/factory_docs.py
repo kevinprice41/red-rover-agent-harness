@@ -161,3 +161,56 @@ schemaVersion: "1.0"
         )
         existing.add(local)
     return written
+
+
+def propose_authored_documents(tools, agent, run, drafts):
+    """Validate the whole batch before proposing each selected, run-owned draft."""
+    import json
+    import uuid
+
+    if not isinstance(drafts, list) or not drafts:
+        raise ValueError("Expected one or more authored document proposals")
+    specs = {item["collection"]: item for item in _writes(agent)}
+    namespace = namespace_of(run["scope"])
+    if not re.fullmatch(r"[\w-]+", namespace):
+        raise ValueError("A product namespace is required")
+    prepared = []
+    aliases = {}
+    for index, draft in enumerate(drafts):
+        if not isinstance(draft, dict) or draft.get("collection") not in specs:
+            raise ValueError("Document collection outside the agent write contract")
+        if not all(isinstance(draft.get(field), str) and draft[field].strip() for field in ("name", "body")):
+            raise ValueError("Authored documents require a name and Markdown body")
+        spec = specs[draft["collection"]]
+        key = f"{namespace}/{run['run_id']}/{run.get('created_at')}/{index}"
+        local = f"{spec['prefix']}-{uuid.uuid5(uuid.NAMESPACE_URL, key).int}"
+        aliases[f"$draft{index + 1}"] = local
+        prepared.append((draft, spec, local))
+    payloads = []
+    for draft, spec, local in prepared:
+        collection = spec["collection"]
+        links = draft.get("links", {})
+        if not isinstance(links, dict):
+            raise ValueError("Document links must be an object")
+        fields = []
+        for predicate, targets in links.items():
+            if predicate not in agent.get("documentPredicates", []) or not isinstance(targets, list):
+                raise ValueError("Undeclared document link")
+            if any(not isinstance(t, str) or not t or (t.startswith("$") and t not in aliases) for t in targets):
+                raise ValueError("Invalid document link target")
+            fields.append(f"{predicate}: {json.dumps([aliases.get(t, t) for t in targets])}")
+        header = ["---", f"id: {local}", f"type: {spec['type']}", f"name: {json.dumps(draft['name'])}",
+                  "status: draft", 'schemaVersion: "1.0"', *fields, "---"]
+        raw = "\n".join(header) + "\n\n" + draft["body"].rstrip() + "\n"
+        key = f"documentation/products/{namespace}/{collection}/{local}.md"
+        payloads.append((local, draft, {"key": key, "raw": raw, "stage": agent.get("stage"), "scope": run["scope"], "collection": collection}))
+    written = []
+    for local, draft, payload in payloads:
+        try:
+            receipt = tools.invoke("document.propose@1", payload, run.get("token"))
+        except Exception as exc:
+            receipt = {"accepted": False, "reason": str(exc)}
+        written.append({"id": f"doc:product:{namespace}:{local}", "localId": local, "name": draft["name"],
+                        "collection": draft["collection"], "key": payload["key"], "accepted": bool(receipt.get("accepted")),
+                        "versionId": (receipt.get("receipt") or {}).get("versionId"), "reason": receipt.get("reason")})
+    return written

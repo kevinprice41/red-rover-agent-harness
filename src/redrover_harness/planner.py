@@ -31,6 +31,24 @@ class Planner:
         plan_id: str | None = None,
         code_mode: str | None = None,
     ) -> dict[str, Any]:
+        self.registry.refresh()
+        with self.registry.pin() as digest:
+            plan = self._plan(goal=goal, scope=scope, generation=generation, workflow=workflow, authorization=authorization,
+                              revision=revision, plan_id=plan_id, code_mode=code_mode)
+            return {**plan, "catalogDigest": digest}
+
+    def _plan(
+        self,
+        *,
+        goal: str,
+        scope: dict[str, Any],
+        generation: int,
+        workflow: str | None,
+        authorization: str | None = None,
+        revision: int = 1,
+        plan_id: str | None = None,
+        code_mode: str | None = None,
+    ) -> dict[str, Any]:
         closed = normalize_scope(scope)
         closed["generation"] = generation
         named = code_mode or workflow
@@ -124,6 +142,8 @@ class Planner:
         if scope.get("refs"):
             return str(scope["refs"][0])
         hits = [item for item in self.registry.search(goal, scope) if item.get("kind") in {"workflow", "codeMode", "agent"}]
+        # Keep the newest numeric version first among equally relevant editions of one recipe.
+        hits.sort(key=lambda item: tuple(int(part) if part.isdigit() else 0 for part in str(item["version"]).split(".")), reverse=True)
         hits.sort(key=lambda item: (-int(item.get("score") or 0), 0 if item.get("kind") in {"workflow", "codeMode"} else 1, item["id"]))
         if hits:
             best = hits[0]

@@ -28,9 +28,15 @@ class Orchestrator:
         self.progress = progress or Progress(store)
 
     def run(self, run: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
+        run["catalogDigest"] = plan.get("catalogDigest")
+        with self.worker.registry.pin(run["catalogDigest"]):
+            return self._run(run, plan)
+
+    def _run(self, run: dict[str, Any], plan: dict[str, Any]) -> dict[str, Any]:
         prior: dict[str, Any] = {}
         run["scope"] = plan.get("scope") or run.get("scope") or {}
         run["namespace"] = run.get("namespace") or (run["scope"] or {}).get("namespace") or ""
+        run["workflow"] = plan.get("workflow") or run.get("workflow")
         run["collections"] = plan.get("collections") or {}
         run["citations"] = list(plan.get("citations") or [])
         run["skills"] = list(plan.get("skills") or [])
@@ -268,7 +274,7 @@ class Orchestrator:
                 result = step.get("result")
         return {
             "workflow": plan.get("workflow"),
-            "citations": plan.get("citations") or [],
+            "citations": decide.get("sourceCitations", plan.get("citations") or []),
             "selection": selection,
             "statement": decide.get("statement"),
             "documents": decide.get("documents"),

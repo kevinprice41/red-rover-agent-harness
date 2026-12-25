@@ -9,6 +9,10 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
+      hub_ref:
+        description: Hub catalog commit
+        required: false
+        type: string
       environment:
         description: GitHub Environment, <client>-<environment>
         required: true
@@ -32,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/red-rover-hub
-          ref: ${{ vars.HUB_REGISTRY_REF || 'main' }}
+          ref: ${{ inputs.hub_ref || vars.HUB_REGISTRY_REF || 'main' }}
           token: ${{ secrets.HUB_READ_TOKEN || github.token }}
           path: .hub
           sparse-checkout: corpus/registry
@@ -65,10 +69,13 @@ jobs:
           REPOSITORY: ${{ vars.ECR_REPOSITORY }}
           IMAGE_TAG: harness-${{ github.sha }}
         run: |
+          HUB_COMMIT="$(git -C .hub rev-parse HEAD)"
+          IMAGE_TAG="$IMAGE_TAG-$HUB_COMMIT"
           docker buildx create --use
           docker buildx build \
             --platform linux/arm64 \
             --build-context hub-registry=.hub/corpus/registry \
+            --build-arg "HUB_CATALOG_COMMIT=$HUB_COMMIT" \
             --file docker/Dockerfile \
             --tag "$REGISTRY/$REPOSITORY:$IMAGE_TAG" \
             --push \

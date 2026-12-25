@@ -261,6 +261,8 @@ The planner turns an authorized working set into one execution plan.
 }
 ```
 
+New plans pin the Hub executable package as `catalogDigest`. Workers use the catalog selected by that plan revision. See [catalog refresh and replay](operations/local.md#catalog-refresh-and-replay).
+
 The plan carries the goal, the ordered steps, the pinned references, the generation, the `codeMode` pins, the contract and library pins, the optional workflow gates, and the hub ids the planner used. It does not carry document bodies. A worker that needs Markdown calls `get_document` at the pinned generation. A worker that runs a script loads library packages by digest.
 
 The planner dials the request namespace first. When the caller names a workflow or `codeMode` item, the planner resolves that name inside the dialed set, aligns skills, and pins. When the caller names only a goal, the planner searches the dialed set, reads the gateway for coverage and findings, and produces the workflow for this goal. Search uses the goal text against capability descriptions and `match` phrases. A published workflow is a recipe the planner may start from. The produced plan is what the orchestrator executes. The constructed plan is stored as a revision with pinned ids. The orchestrator does not execute an unpinned search hit.

@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import re
+import sqlite3
+import threading
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
 from redrover_harness.config import Settings
-from redrover_harness.contracts import ContractError, emit_library, load_openapi
+from redrover_harness.contracts import ContractError, emit_library
 from redrover_harness.scope import namespace_of, normalize_scope
 
 PLATFORM_SKILLS = ["ask-user@1"]
@@ -21,31 +28,108 @@ class RegistryError(ValueError):
 class Registry:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self.capabilities: dict[str, dict[str, Any]] = {}
+        root = Path(settings.registry_dir)
+        local = settings.environment_id == "local" and (root.parent / "registry-pages.json").exists()
+        history = os.environ.get("REGISTRY_HISTORY_DIR") or (root.parent / ".hydration" if local else None)
+        self.history = Path(history) if history else None
+        self.live = local
+        self._lock = threading.Lock()
+        self._selected = ContextVar("registry_snapshot", default=None)
+        self._active = ("", {})
+        self._stamp = None
+        self._checked = 0.0
         self.reload()
 
+    @property
+    def capabilities(self) -> dict[str, dict[str, Any]]:
+        return (self._selected.get() or self._active)[1]
+
+    @property
+    def package_digest(self) -> str:
+        return (self._selected.get() or self._active)[0]
+
+    def refresh(self) -> None:
+        if self.live and time.monotonic() - self._checked > 1 and self._selected.get() is None:
+            self.reload()
+
     def reload(self) -> None:
-        loaded: dict[str, dict[str, Any]] = {}
-        root = Path(self.settings.registry_dir)
-        if not root.exists():
-            self.capabilities = loaded
-            return
-        for path in sorted(root.rglob("*.json")):
-            doc = json.loads(path.read_text(encoding="utf-8"))
-            if not isinstance(doc, dict) or "id" not in doc or "kind" not in doc or "version" not in doc:
-                continue
-            if "scope" not in doc and "productScope" in doc:
-                doc["scope"] = doc.get("productScope") or ""
-            cap_id = str(doc["id"])
-            version = str(doc["version"])
-            key = f"{cap_id}@{version}"
-            doc["digest"] = _digest(doc)
-            loaded[key] = doc
-            loaded.setdefault(cap_id, doc)
-        self.capabilities = loaded
-        self._emit_libraries(root)
-        self._refuse_skill_cycles(loaded)
-        self._validate_codemode()
+        with self._lock:
+            root = Path(self.settings.registry_dir)
+            paths = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix in {".json", ".py"})
+            stamp = [(p, st.st_mtime_ns, st.st_size, st.st_ino) for p in paths if (st := p.stat())]
+            self._checked = time.monotonic()
+            if stamp == self._stamp:
+                return
+            files = {p.relative_to(root).as_posix(): p.read_bytes() for p in paths}
+            inventory = "".join(f"{key}\0sha256:{hashlib.sha256(raw).hexdigest()}\n" for key, raw in sorted(files.items()))
+            digest = "sha256:" + hashlib.sha256(inventory.encode()).hexdigest()
+            loaded = {}
+            for key, raw in files.items():
+                if not key.endswith(".json"):
+                    continue
+                doc = json.loads(raw)
+                if not isinstance(doc, dict) or not all(k in doc for k in ("id", "kind", "version")):
+                    continue
+                if "scope" not in doc and "productScope" in doc:
+                    doc["scope"] = doc["productScope"] or ""
+                ref = f"{doc['id']}@{doc['version']}"
+                if ref in loaded:
+                    raise RegistryError(f"duplicate capability {ref}")
+                if doc["kind"] == "script" and doc.get("sourceFile"):
+                    source = files.get(doc["sourceFile"])
+                    if source is None:
+                        raise RegistryError(f"missing source for {ref}")
+                    doc["_source"] = source.decode()
+                    doc["sourceDigest"] = "sha256:" + hashlib.sha256(source).hexdigest()
+                doc["digest"] = _digest(doc)
+                loaded[ref] = doc
+                loaded.setdefault(doc["id"], doc)
+            candidate = (digest, loaded)
+            token = self._selected.set(candidate)
+            try:
+                self._emit_libraries(files)
+                self._refuse_skill_cycles(loaded)
+                self._validate_codemode()
+                if self.history:
+                    self._retain(candidate)
+            finally:
+                self._selected.reset(token)
+            self._active = candidate
+            self._stamp = stamp
+
+    def _retain(self, candidate) -> None:
+        digest, docs = candidate
+        self.history.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(self.history / "catalogs.sqlite") as db:
+            db.execute("CREATE TABLE IF NOT EXISTS bundles (digest TEXT PRIMARY KEY, payload TEXT)")
+            db.execute("CREATE TABLE IF NOT EXISTS pins (ref TEXT PRIMARY KEY, digest TEXT)")
+            if db.execute("SELECT 1 FROM bundles WHERE digest=?", (digest,)).fetchone():
+                return
+            for ref, doc in docs.items():
+                if "@" not in ref:
+                    continue
+                version_hash = hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+                db.execute("INSERT OR IGNORE INTO pins VALUES (?,?)", (ref, version_hash))
+                if db.execute("SELECT digest FROM pins WHERE ref=?", (ref,)).fetchone()[0] != version_hash:
+                    raise RegistryError(f"changed bytes for published {ref}, publish a new version")
+            db.execute("INSERT INTO bundles VALUES (?,?)", (digest, json.dumps(docs)))
+
+    @contextmanager
+    def pin(self, digest: str | None = None):
+        snapshot = self._selected.get() or self._active
+        if digest and digest != snapshot[0]:
+            if not self.history or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+                raise RegistryError(f"catalog {digest} is unavailable")
+            with sqlite3.connect(self.history / "catalogs.sqlite") as db:
+                row = db.execute("SELECT payload FROM bundles WHERE digest=?", (digest,)).fetchone()
+            if not row:
+                raise RegistryError(f"catalog {digest} is unavailable")
+            snapshot = (digest, json.loads(row[0]))
+        token = self._selected.set(snapshot)
+        try:
+            yield snapshot[0]
+        finally:
+            self._selected.reset(token)
 
     def ping(self) -> bool:
         return bool(self.capabilities)
@@ -314,15 +398,15 @@ class Registry:
             "skills": skill_docs,
         }
 
-    def _emit_libraries(self, root: Path) -> None:
+    def _emit_libraries(self, files: dict[str, bytes]) -> None:
         for key, doc in list(self.capabilities.items()):
             if "@" not in key or doc.get("kind") != "library":
                 continue
             contract = self.get(str(doc.get("contract") or ""))
             try:
-                openapi = load_openapi(root, str(contract.get("openapi") or ""))
+                openapi = json.loads(files[str(contract.get("openapi") or "")])
                 signatures = emit_library(openapi, library_id=f"{doc['id']}@{doc['version']}", import_name=str(doc.get("importName") or doc["id"]))
-            except ContractError as exc:
+            except (KeyError, ContractError) as exc:
                 raise RegistryError(str(exc)) from exc
             doc["signatures"] = signatures
             doc["openapiDigest"] = signatures["digest"]
@@ -440,11 +524,9 @@ class Registry:
 
     def _refuse_skill_cycles(self, loaded: dict[str, dict[str, Any]]) -> None:
         skills = [doc for key, doc in loaded.items() if "@" in key and doc.get("kind") == "skill"]
-        registry = Registry.__new__(Registry)
-        registry.capabilities = loaded
-        registry.settings = self.settings
         for skill in skills:
-            registry._expand_skills([f"{skill['id']}@{skill['version']}"])
+            self._expand_skills([f"{skill['id']}@{skill['version']}"])
+
 
 
 def _digest(doc: dict[str, Any]) -> str:
@@ -454,7 +536,7 @@ def _digest(doc: dict[str, Any]) -> str:
 
 
 def _public(doc: dict[str, Any]) -> dict[str, Any]:
-    public = {key: value for key, value in doc.items() if key not in {"path", "productScope"}}
+    public = {key: value for key, value in doc.items() if key not in {"path", "productScope", "_source"}}
     if "scope" not in public:
         public["scope"] = doc.get("productScope") or ""
     return public

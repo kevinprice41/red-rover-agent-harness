@@ -43,3 +43,7 @@ ClickHouse users `agents_writer`, `agents_reader`, `evals_writer`, and `evals_re
 ## Rollback
 
 Rollback is a revert of the digest commit. Flux applies the previous image. Session rows already written stay in ClickHouse `agents`. Hub documents are unaffected.
+
+## Hub catalog releases
+
+A registry-only push to the Hub can dispatch this repository's `promote.yaml` with the target environment and exact `hub_ref`. The image build checks out that commit and stamps its resolved SHA in `HUB_CATALOG_COMMIT`. The normal promotion pull request and Flux rollout still apply. Verify `GET /catalog-receipt` on the deployed worker after rollout. Keep the previous bundle available to workers serving previously pinned plans, using persistent `REGISTRY_HISTORY_DIR` or the corresponding worker image. An unavailable digest fails closed.
