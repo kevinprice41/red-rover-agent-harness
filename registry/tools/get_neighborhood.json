@@ -1,8 +1,0 @@
-{
-  "id": "get_neighborhood",
-  "version": "1",
-  "kind": "tool",
-  "name": "Get neighborhood",
-  "description": "Typed neighborhood of one hub document.",
-  "scope": ""
-}

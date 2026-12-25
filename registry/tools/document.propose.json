@@ -1,8 +1,0 @@
-{
-  "id": "document.propose",
-  "version": "1",
-  "kind": "tool",
-  "name": "Propose document",
-  "description": "Hand a hub document to the product document service.",
-  "scope": ""
-}

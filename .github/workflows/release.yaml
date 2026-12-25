@@ -9,12 +9,23 @@ permissions:
   contents: read
   id-token: write
 
+env:
+  REGISTRY_DIR: ${{ github.workspace }}/.hub/corpus/registry
+
 jobs:
   release:
     runs-on: ubuntu-latest
     environment: ${{ format('{0}-{1}', vars.CLIENT_ID, vars.ENVIRONMENT_ID) }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the hub executable catalog
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/red-rover-hub
+          ref: ${{ vars.HUB_REGISTRY_REF || 'main' }}
+          token: ${{ secrets.HUB_READ_TOKEN || github.token }}
+          path: .hub
+          sparse-checkout: corpus/registry
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -39,6 +50,7 @@ jobs:
         run: |
           docker buildx build \
             --platform linux/arm64 \
+            --build-context hub-registry=.hub/corpus/registry \
             --file docker/Dockerfile \
             --tag "${REGISTRY}/${REPOSITORY}:harness-${GITHUB_REF_NAME}" \
             --tag "${REGISTRY}/${REPOSITORY}:harness-${GITHUB_SHA}" \

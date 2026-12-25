@@ -1,9 +1,0 @@
-{
-  "id": "item.lookup",
-  "version": "1.0.0",
-  "kind": "tool",
-  "name": "Lookup item",
-  "description": "Resolve an item the caller named.",
-  "scope": "product-b",
-  "inputSchema": {"sku": "string"}
-}

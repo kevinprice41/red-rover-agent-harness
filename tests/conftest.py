@@ -14,13 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 def settings() -> Settings:
     return Settings(
         ENVIRONMENT_ID="local",
-        REGISTRY_DIR=ROOT / "registry",
         EVAL_DIR=ROOT / "evals",
         STORE_BACKEND="memory",
         REQUIRE_AUTH=False,
         EXA_API_KEY="",
         DOCS_ROOT=ROOT / ".docs",
-        WEB_ROOT=ROOT / "app" / "dist" / "web",
     )
 
 

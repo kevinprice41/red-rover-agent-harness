@@ -6,8 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from redrover_harness.auth import authenticate, authorize_scope
 from redrover_harness.config import Settings, load_settings
@@ -267,14 +266,6 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
             raise HTTPException(status_code=404, detail="not found")
         media = "image/svg+xml" if target.suffix == ".svg" else "text/plain; charset=utf-8"
         return Response(target.read_text(encoding="utf-8"), media_type=media)
-
-    web_root = Path(harness.settings.web_root)
-    if web_root.exists():
-        app.mount("/assets", StaticFiles(directory=web_root / "assets"), name="assets")
-
-        @app.get("/")
-        def index() -> FileResponse:
-            return FileResponse(web_root / "index.html")
 
     instrument_app(app)
     return app

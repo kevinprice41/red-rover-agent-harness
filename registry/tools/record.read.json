@@ -1,9 +1,0 @@
-{
-  "id": "record.read",
-  "version": "1.0.0",
-  "kind": "tool",
-  "name": "Read record",
-  "description": "Read one product record envelope.",
-  "scope": "product-a",
-  "inputSchema": {"recordId": "string"}
-}

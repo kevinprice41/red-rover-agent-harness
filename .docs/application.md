@@ -1,6 +1,6 @@
 # Harness control plane
 
-The application interface on the agent harness is the control plane. The factory workbench, the product BFF, evaluation jobs, and other cluster callers use it to start a run, read status, resolve a capability, and inspect a session. The browser UI in this repository is a validator of that service. It is not the contract other processes depend on.
+The application interface on the agent harness is the control plane. The factory workbench, the product BFF, evaluation jobs, and other cluster callers use it to start a run, read status, resolve a capability, and inspect a session. The local development UI lives in red-rover-local/admin.
 
 ![Assistant turn](visuals/run-path.svg)
 
@@ -11,7 +11,7 @@ The application interface on the agent harness is the control plane. The factory
 | Factory workbench | Start a factory run against one namespace and one generation. Resume a waiting run with the caller’s answer |
 | Product BFF | Start an assistant turn and stream status. Resume a waiting turn with the caller’s answer |
 | Evaluation job | `/v1/evals` to publish a definition, start an execution, and read scores. Each case still uses the run contract |
-| Validator UI | Exercise the same `/v1` routes a system caller uses, including the waiting form |
+| Local admin console | Exercise the same `/v1` routes a system caller uses, including the waiting form |
 
 The service runs in namespace `agents`. Cluster callers use `harness.agents.svc:8080`. There is no public ingress.
 
@@ -49,7 +49,7 @@ The official routes are under `/v1`.
 | `POST` | `/v1/evals/runs/{evalRunId}/cancel` | Cancel the execution |
 | `POST` | `/v1/evals/compare` | Compare two executions of the same definition. Both pin sets must be complete |
 
-`GET /api/docs/*` serves the design documentation to the validator. System callers do not need it.
+`GET /api/docs/*` serves the harness design documentation.
 
 ### Scope
 
@@ -145,7 +145,7 @@ A completed assistant turn returns:
 
 | Variable | Role |
 | --- | --- |
-| `REGISTRY_DIR` | Seed registry. Default `registry/` |
+| `REGISTRY_DIR` | Executable registry. Defaults to the sibling hub checkout at `../red-rover-hub/corpus/registry` in source runs |
 | `STORE_BACKEND` | `memory` locally, `clickhouse` in cluster |
 | `CLICKHOUSE_HOST` | ClickHouse in namespace `data` |
 | `GATEWAY_URL` | Semantic gateway. Empty locally uses fixtures |
@@ -224,4 +224,4 @@ The control plane calls the registry and the session service on cluster DNS. The
 
 ## 8. Validator
 
-The browser UI calls the same `/v1` routes. It exists so a person can confirm scoped registry reads, a pinned run, checkpoints, script and library pins, the assistant selection, and a waiting run. The workflow list and the registry table close to the selected namespace. When status is `waiting`, the validator shows the questions and posts the answer to `/v1/runs/{runId}/input`. A green screen is not a substitute for the service contract. `pytest -q` exercises `/v1` directly. Code mode has no separate eval route. A candidate script is a run.
+The red-rover-local admin console calls the harness API. Harness tests exercise the same routes directly.

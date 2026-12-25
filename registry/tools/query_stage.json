@@ -1,8 +1,0 @@
-{
-  "id": "query_stage",
-  "version": "1",
-  "kind": "tool",
-  "name": "Query stage",
-  "description": "List hub documents in one SDLC stage: discovery, design, or architecture.",
-  "scope": ""
-}

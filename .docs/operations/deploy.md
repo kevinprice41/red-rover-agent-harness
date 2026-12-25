@@ -10,7 +10,7 @@ GitHub Actions builds the image. Git records the digest. Flux applies that recor
 
 | Workflow | When | Does |
 | --- | --- | --- |
-| [`ci.yaml`](../../.github/workflows/ci.yaml) | Pull request and `main` | Test, lint, validator build, manifest parse, `linux/arm64` image |
+| [`ci.yaml`](../../.github/workflows/ci.yaml) | Pull request and `main` | Test, lint, manifest parse, `linux/arm64` image |
 | [`promote.yaml`](../../.github/workflows/promote.yaml) | Push to `main`, version tag, or manual dispatch | Assume the environment publisher role, build `linux/arm64`, push the digest, open a GitOps pull request |
 | [`release.yaml`](../../.github/workflows/release.yaml) | Tag `v*` | Test and publish the release image |
 

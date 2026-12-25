@@ -28,7 +28,7 @@ The harness registry and the graph registry hold different objects. A factory `W
 | Factory workbench | Namespace `apps` | A run against one namespace and one generation. The goal and the published registry decide which factory workflow is pinned. When the run waits, the workbench posts the caller’s answer |
 | Product BFF | Namespace `apps` | An assistant turn. `POST /api/assistant/turns` starts the run and streams status. A waiting turn is resumed with the caller’s answer |
 | Evaluation caller | Namespace `agents` | `/v1/evals` to publish a definition, start an execution against fixtures and a staging model alias, and read scores. Each case uses the run contract, including a wait for caller input |
-| Validator UI | This repository | The same `/v1` routes a system caller uses, including the waiting form |
+| Local admin console | red-rover-local | The same `/v1` routes a system caller uses, including the waiting form |
 
 The harness stays on cluster DNS. The control plane is `harness.agents.svc:8080`. The BFF and the workbench are the product callers. Evaluation callers use `/v1/evals` on that same control plane. The evaluation service is `eval.agents.svc:8080`.
 

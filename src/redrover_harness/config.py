@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     client_id: str = Field(default="local", alias="CLIENT_ID")
     listen_host: str = Field(default="0.0.0.0", alias="LISTEN_HOST")
     listen_port: int = Field(default=8080, alias="LISTEN_PORT")
-    registry_dir: Path = Field(default=ROOT / "registry", alias="REGISTRY_DIR")
+    registry_dir: Path = Field(default=ROOT.parent / "red-rover-hub" / "corpus" / "registry", alias="REGISTRY_DIR")
     eval_dir: Path = Field(default=ROOT / "evals", alias="EVAL_DIR")
     store_backend: str = Field(default="memory", alias="STORE_BACKEND")
     clickhouse_host: str = Field(default="", alias="CLICKHOUSE_HOST")
@@ -41,7 +41,6 @@ class Settings(BaseSettings):
     require_auth: bool = Field(default=False, alias="REQUIRE_AUTH")
     bedrock_enabled: bool = Field(default=True, alias="BEDROCK_ENABLED")
     docs_root: Path = Field(default=ROOT / ".docs", alias="DOCS_ROOT")
-    web_root: Path = Field(default=ROOT / "app" / "dist" / "web", alias="WEB_ROOT")
     process: str = Field(default="all", alias="HARNESS_PROCESS")
 
 

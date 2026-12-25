@@ -1,8 +1,0 @@
-{
-  "id": "get_provenance",
-  "version": "1",
-  "kind": "tool",
-  "name": "Get provenance",
-  "description": "Return document anchors, generation pins, and finding evidence.",
-  "scope": ""
-}

@@ -20,7 +20,7 @@ A reader can open this repository and understand the harness without the Darkfie
 1. Migrate the six Darkfield agent documents into `.docs/`, rewrite them for Red Rover names, and expand each page so a first reader can follow it.
 2. Add drawings for authority, composition, the run path, the three memories, runtime layers, namespace `agents`, and the deploy path.
 3. Build the harness processes from one `linux/arm64` image: control plane, registry, session service, orchestrator, and the review worker.
-4. Publish the `/v1` contract the factory workbench and the product BFF call, including `POST /v1/runs/{runId}/input` for a waiting run, plus a validator UI that uses those same routes.
+4. Publish the `/v1` contract the factory workbench and the product BFF call, including `POST /v1/runs/{runId}/input` for a waiting run, for use by the red-rover-local admin console.
 5. Add CI, image promotion, and GitOps desired state for namespace `agents`, ClickHouse database `agents`, and the network-policy follow-ons.
 6. Point the Darkfield agents folder at this repository.
 

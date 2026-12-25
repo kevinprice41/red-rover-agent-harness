@@ -1,8 +1,0 @@
-{
-  "id": "search",
-  "version": "1",
-  "kind": "tool",
-  "name": "Search documents",
-  "description": "Lexical search over hub documents. Optional stage and collection filters.",
-  "scope": ""
-}

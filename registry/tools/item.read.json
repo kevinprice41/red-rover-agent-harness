@@ -1,9 +1,0 @@
-{
-  "id": "item.read",
-  "version": "1.2.0",
-  "kind": "tool",
-  "name": "Read item",
-  "description": "Read one product item envelope.",
-  "scope": "product-b",
-  "inputSchema": {"itemId": "string"}
-}

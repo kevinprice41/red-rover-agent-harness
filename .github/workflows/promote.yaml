@@ -18,6 +18,9 @@ permissions:
   id-token: write
   pull-requests: write
 
+env:
+  REGISTRY_DIR: ${{ github.workspace }}/.hub/corpus/registry
+
 jobs:
   promote:
     runs-on: ubuntu-latest
@@ -25,6 +28,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check out the hub executable catalog
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/red-rover-hub
+          ref: ${{ vars.HUB_REGISTRY_REF || 'main' }}
+          token: ${{ secrets.HUB_READ_TOKEN || github.token }}
+          path: .hub
+          sparse-checkout: corpus/registry
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -57,6 +68,7 @@ jobs:
           docker buildx create --use
           docker buildx build \
             --platform linux/arm64 \
+            --build-context hub-registry=.hub/corpus/registry \
             --file docker/Dockerfile \
             --tag "$REGISTRY/$REPOSITORY:$IMAGE_TAG" \
             --push \

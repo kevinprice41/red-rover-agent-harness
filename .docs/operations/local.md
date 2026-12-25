@@ -1,19 +1,11 @@
 # Run the harness locally
 
-The seed registry is `registry/`. The control plane listens on `8080`. The validator UI is a Vite app on `5178` that proxies `/v1` to the service.
+Local source runs read `../red-rover-hub/corpus/registry/`. Set `REGISTRY_DIR` for a different checkout. The local image build takes a snapshot of the same directory. The control plane listens on `8080`. The local console runs from red-rover-local on port 4180.
 
 ```bash
 python -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/python -m redrover_harness all --port 8080
-```
-
-In another shell:
-
-```bash
-cd app
-npm install
-npm run dev
 ```
 
 Call the service directly:
@@ -54,11 +46,11 @@ curl -s http://127.0.0.1:8080/v1/runs/{runId}/input \
   -d '{"answer":"The owner still cannot finish the open path."}'
 ```
 
-Open `http://127.0.0.1:5178` to validate the same routes in the browser. Start the discovery goal, confirm the run is `waiting`, enter the answer, and confirm the same run completes.
+Open `http://127.0.0.1:4180` to validate the same routes in the browser. Start the discovery goal, confirm the run is `waiting`, enter the answer, and confirm the same run completes.
 
 | Variable | Local default |
 | --- | --- |
-| `REGISTRY_DIR` | `registry` |
+| `REGISTRY_DIR` | `../red-rover-hub/corpus/registry` for source runs, `/app/registry` in the image |
 | `EVAL_DIR` | `evals` |
 | `STORE_BACKEND` | `memory` |
 | `GATEWAY_URL` | unset. Knowledge tools use fixtures |
@@ -82,7 +74,6 @@ Checks:
 ```bash
 .venv/bin/pytest -q
 .venv/bin/ruff check src tests scripts
-cd app && npm run typecheck && npm run build
 ```
 
 ## Local cluster

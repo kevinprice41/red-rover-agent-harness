@@ -31,10 +31,10 @@ flowchart LR
 | [knowledge.md](knowledge.md) | How a run reads the graph, how planning uses it, and where session memory lives |
 | [ontology.md](ontology.md) | How a run reads the composed ontology and proposes product object versions |
 | [runtime.md](runtime.md) | Control plane, dispatch, sandbox, code mode execution, and model calls |
-| [application.md](application.md) | The `/v1` contract a workbench, a BFF, or the validator UI calls |
+| [application.md](application.md) | The `/v1` contract a workbench, a BFF, or the red-rover-local admin console calls |
 | [glossary.md](glossary.md) | Scope, namespace, dial, collections, and the other harness terms |
 | [operations.md](operations.md) | Identity, Bedrock, telemetry, audit of a run, evaluation, and the first install |
-| [operations/local.md](operations/local.md) | Run the control plane and the validator against the seed registry |
+| [operations/local.md](operations/local.md) | Run the control plane with the hub registry |
 | [operations/deploy.md](operations/deploy.md) | Image, GitHub Actions, and EKS promotion |
 
 Namespace `agents` holds the control plane, the registry, the session service, the orchestrator, the evaluation service, and the workers. LiteLLM stays in `inference`. The semantic gateway stays in `knowledge`. The product document service stays in `apps`.
@@ -52,4 +52,4 @@ Namespace `agents` holds the control plane, the registry, the session service, t
 | Three memories | Knowledge, the plan, and the session stay on different write paths |
 | Selection, not props | The agent returns `{ component, version, entityId }`. The BFF loads the entity |
 | Ask the caller | The platform skill `ask-user` is loaded on every plan. The agent decides when required information is missing, the run waits, and `POST /v1/runs/{runId}/input` records the answer. A workflow may add a gate on that same wait |
-| No public ingress | Callers are in-cluster. The validator UI is how a person checks the service |
+| No public ingress | Callers are in-cluster. The red-rover-local admin console is how a person checks the service |

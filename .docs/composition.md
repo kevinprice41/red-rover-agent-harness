@@ -226,7 +226,7 @@ Collections on a dial result come from the pinned agent or workflow. They name h
 
 The experience registry stays the design-system registry. The harness registry stores the catalog ids and component versions an agent is allowed to name. It does not store Zod props or compiled React.
 
-Publication writes a capability document to the registry store and records the digest. The review profile keeps those documents on the environment bucket under `agents/registry/`. Local mode reads [`registry/`](../registry/).
+Publication writes a capability document to the registry store and records the digest. The review profile keeps those documents on the environment bucket under `agents/registry/`. Local mode reads the hub checkout’s `corpus/registry/` executable catalog.
 
 ## 9. Planning
 

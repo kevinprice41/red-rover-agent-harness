@@ -1,8 +1,0 @@
-{
-  "id": "coverage",
-  "version": "1",
-  "kind": "tool",
-  "name": "Coverage",
-  "description": "Unmet requirements and digest mismatches for the pinned generation.",
-  "scope": ""
-}

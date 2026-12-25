@@ -24,9 +24,8 @@ A caller names a goal and a scope. The scope is the namespace and the generation
 | --- | --- |
 | [`.docs/`](.docs/) | Expanded design, drawings, and operator notes |
 | [`src/redrover_harness/`](src/redrover_harness/) | Control plane, registry, session service, orchestrator, and worker |
-| [`registry/`](registry/) | Seed capabilities for local work |
-| [`app/`](app/) | Validator UI that calls `/v1` |
+| `REGISTRY_DIR` | Executable catalog supplied by the hub checkout at `../red-rover-hub/corpus/registry` |
 | [`deploy/`](deploy/) | Container image and Kubernetes manifests |
 | [`.github/workflows/`](.github/workflows/) | Checks, image publish, and EKS promotion |
 
-Cluster GitOps lives in `red-rover-gitops`. This repository owns the harness contract and the processes in namespace `agents`. The validator UI is how a person checks that service.
+Cluster GitOps lives in `red-rover-gitops`. This repository owns the harness contract and the processes in namespace `agents`. The red-rover-local admin console is how a person checks that service.
