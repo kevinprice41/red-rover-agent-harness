@@ -438,7 +438,12 @@ class Worker:
         if self._caller_answers(run, {}):
             return None
         questions = parsed.get("questions") if isinstance(parsed.get("questions"), list) else []
-        prompt = str(parsed.get("prompt") or parsed.get("statement") or "This run needs information from the caller.")
+        prompt = str(
+            parsed.get("prompt")
+            or parsed.get("statement")
+            or _question_prompt(questions)
+            or "This run needs information from the caller."
+        )
         return self._waiting(run, step, source="agent", prompt=prompt, questions=questions)
 
     def _local_request(
@@ -514,6 +519,9 @@ class Worker:
         gate: str | None = None,
     ) -> dict[str, Any]:
         items = questions or [{"id": "answer", "prompt": prompt}]
+        asked = _question_prompt(items)
+        if asked:
+            prompt = asked
         return {
             "needsInput": True,
             "source": source,
@@ -545,3 +553,15 @@ class Worker:
 
     def _model_completed(self, run: dict[str, Any], step: dict[str, Any], alias: str) -> None:
         self._activity(run, step, "model.completed", text=f"The {alias} model finished this step.")
+
+
+def _question_prompt(questions: list[Any] | None) -> str:
+    texts: list[str] = []
+    for item in questions or []:
+        if isinstance(item, dict):
+            text = str(item.get("prompt") or item.get("question") or "").strip()
+        else:
+            text = str(item).strip()
+        if text:
+            texts.append(text)
+    return "\n\n".join(texts)

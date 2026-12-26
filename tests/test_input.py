@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from conftest import wait_http_run
 from fastapi.testclient import TestClient
 
@@ -35,6 +37,8 @@ def test_agent_can_request_input_and_resume(harness):
     assert run["status"] == "waiting"
     assert run["waiting"]["needsInput"] is True
     assert run["waiting"]["questions"]
+    assert run["waiting"]["prompt"]
+    assert run["waiting"]["prompt"] != "This run needs information from the caller."
     session = harness.control.get_session(caller, run["session_id"])
     assert session["facts"] == []
     resumed = harness.control.provide_input(
@@ -101,3 +105,24 @@ def test_input_route_resumes_a_waiting_run(harness):
     assert resumed.status_code == 202, resumed.text
     finished = wait_http_run(client, body["run_id"])
     assert finished["status"] == "completed"
+
+
+def test_waiting_prompt_uses_model_questions(harness, monkeypatch):
+    question = "Who experiences the ACT math study problem most recently?"
+
+    def complete_json(**kwargs):
+        return {"needsInput": True, "questions": [{"id": "answer", "prompt": question}]}
+
+    monkeypatch.setattr(harness.worker, "models", SimpleNamespace(configured=True, complete_json=complete_json))
+    caller = Caller(subject="factory", environment_id="local", scopes=frozenset({"product-a"}))
+    run = harness.control.start_run(
+        caller,
+        {
+            "scope": {"namespace": "product-a"},
+            "goal": "discover requirements for an ACT math study product",
+            "generation": 42,
+        },
+    )
+    assert run["status"] == "waiting"
+    assert run["waiting"]["prompt"] == question
+    assert run["waiting"]["questions"][0]["prompt"] == question

@@ -13,6 +13,7 @@ from redrover_harness.auth import authenticate, authorize_scope
 from redrover_harness.config import Settings, load_settings
 from redrover_harness.control import http_error
 from redrover_harness.metrics import READY, REQUESTS, metrics_payload
+from redrover_harness.progress import TERMINAL
 from redrover_harness.runtime import Harness, build_harness
 from redrover_harness.scope import parse_scope
 from redrover_harness.telemetry import instrument_app
@@ -190,10 +191,8 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
                 if not events:
                     idle += 1
                     run = harness.control.get_run(caller, run_id)
-                    if not follow or run.get("status") in {"completed", "failed", "cancelled"}:
+                    if not follow or run.get("status") in TERMINAL:
                         break
-                    if run.get("status") == "waiting":
-                        yield ": ping\n\n"
                     if idle >= 40:
                         break
                     continue
@@ -204,7 +203,7 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
                 run = harness.control.get_run(caller, run_id)
                 if not follow and not harness.control.events(caller, run_id, after=cursor):
                     break
-                if follow and run.get("status") in {"completed", "failed", "cancelled"}:
+                if follow and run.get("status") in TERMINAL:
                     leftover = harness.control.events(caller, run_id, after=cursor)
                     if not leftover:
                         break
