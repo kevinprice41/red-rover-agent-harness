@@ -7,6 +7,7 @@ from typing import Any
 
 import httpx
 
+from redrover_harness.delivery import assigned_id
 from redrover_harness.scope import namespace_of
 
 
@@ -57,7 +58,6 @@ def propose_documents(tools, agent, run, answers):
 def propose_authored_documents(tools, agent, run, drafts, *, preview=False):
     """Validate the whole batch before proposing each selected, run-owned draft."""
     import json
-    import uuid
 
     if not isinstance(drafts, list) or not drafts:
         raise ValueError("Expected one or more authored document proposals")
@@ -73,8 +73,7 @@ def propose_authored_documents(tools, agent, run, drafts, *, preview=False):
         if not all(isinstance(draft.get(field), str) and draft[field].strip() for field in ("name", "body")):
             raise ValueError("Authored documents require a name and Markdown body")
         spec = specs[draft["collection"]]
-        key = f"{namespace}/{run['run_id']}/{run.get('created_at')}/{index}"
-        local = f"{spec['prefix']}-{uuid.uuid5(uuid.NAMESPACE_URL, key).int}"
+        local = assigned_id(run, namespace, spec["prefix"], index)
         aliases[f"$draft{index + 1}"] = local
         prepared.append((draft, spec, local))
     payloads = []

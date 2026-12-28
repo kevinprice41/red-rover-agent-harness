@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import uuid
 
 
 def _text(value):
@@ -50,3 +51,30 @@ def publication_status(response, row, generation):
     if not all(_text(field) for field in observed):
         return "unverified"
     return "verified" if observed == (row["id"], row["key"], row["versionId"]) else "mismatch"
+
+
+def assigned_id(run, namespace, prefix, index):
+    key = f"{namespace}/{run['run_id']}/{run.get('created_at')}/{index}"
+    return f"{prefix}-{uuid.uuid5(uuid.NAMESPACE_URL, key).int}"
+
+
+def evaluate_writes(spec, run, namespace):
+    """Build expected IDs from the evaluation case before looking at the worker rows."""
+    targets = spec.get("targets")
+    if not isinstance(targets, list) or not targets or not run.get("run_id") or not run.get("created_at"):
+        return "unverified"
+    if not namespace or run.get("namespace") != namespace:
+        return "mismatch"
+    expected = []
+    for index, target in enumerate(targets):
+        if not isinstance(target, dict) or not _text(target.get("collection")) or not _text(target.get("prefix")):
+            return "unverified"
+        local = assigned_id(run, namespace, target["prefix"], index)
+        key = f"documentation/products/{namespace}/{target['collection']}/{local}.md"
+        expected.append({"id": f"doc:product:{namespace}:{local}", "key": key})
+    steps = (run.get("output") or {}).get("steps")
+    name = spec.get("step")
+    if not isinstance(steps, dict) or not _text(name) or not isinstance(steps.get(name), dict):
+        return "unverified"
+    status = write_status(namespace, expected, steps[name].get("written"))
+    return "accepted" if status == "pending" else status

@@ -140,3 +140,60 @@ def test_delivery_does_not_retry_an_uncertain_write(harness, hub, monkeypatch):
     run = discover(harness, documentTypes=["Requirement"])
     assert harness.control.delivery(CALLER, run["run_id"], 43)["status"] == "unverified"
     assert len(hub) == 1
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_wait_and_write_assertions_score_independently(harness, hub, monkeypatch, accepted):
+    if not accepted:
+        def refuse(url, **kwargs):
+            return httpx.Response(403, request=httpx.Request("PUT", url))
+
+        monkeypatch.setattr(httpx, "put", refuse)
+    harness.evals.publish(CALLER, {
+        "definition": {"id": "delivery", "version": "1", "scope": "product-a", "cases": ["delivery.one@1"]},
+        "cases": [{"id": "delivery.one", "version": "1", "scope": "product-a",
+                   "run": {"workflow": "factory.discovery@1", "goal": "Discover owner access", "input": {"documentTypes": ["Requirement"]}},
+                   "callerInput": [{"answer": "Only the owner can resume."}],
+                   "assertions": [{"kind": "waitResume"}, {"kind": "writesAccepted", "step": "decide",
+                                                            "targets": [{"collection": "requirements", "prefix": "REQ"}]}]}],
+    })
+    execution = harness.evals.start(CALLER, "delivery", {"scope": {"namespace": "product-a", "generation": 42}})
+    wait, write = execution["cases"][0]["assertions"]
+    assert wait["passed"] is True
+    assert write["passed"] is accepted
+    assert write["detail"]["status"] == ("accepted" if accepted else "rejected")
+    assert execution["cases"][0]["passed"] is accepted
+
+@pytest.mark.parametrize("variant,expected", [
+    ("good", "accepted"), ("duplicate", "mismatch"), ("extra", "mismatch"), ("missing", "mismatch"),
+    ("foreign", "mismatch"), ("wrong_key", "mismatch"), ("refused", "rejected"), ("empty", "unverified"),
+    ("malformed", "unverified"), ("absent", "unverified"), ("no_version", "unverified"),
+])
+def test_write_evidence_comes_only_from_the_named_step(harness, hub, variant, expected):
+    from redrover_harness.delivery import evaluate_writes
+
+    run = discover(harness, documentTypes=["Requirement", "SourceEvidence"])
+    step = run["output"]["steps"]["decide"]
+    rows = step["written"]
+    run["output"]["documents"] = [row.copy() for row in rows]
+    if variant == "duplicate":
+        rows[1] = rows[0]
+    if variant == "extra":
+        rows.append(rows[0])
+    if variant == "missing":
+        rows.pop()
+    if variant == "foreign":
+        rows[0]["id"] = rows[0]["id"].replace("product-a", "product-b")
+    if variant == "wrong_key":
+        rows[0]["key"] = rows[1]["key"]
+    if variant == "refused":
+        rows[1]["accepted"] = False
+    if variant == "empty":
+        rows.clear()
+    if variant == "malformed":
+        rows[0]["accepted"] = "true"
+    if variant == "absent":
+        del step["written"]
+    if variant == "no_version":
+        del rows[0]["versionId"]
+    spec = {"step": "decide", "targets": [{"collection": "evidence", "prefix": "SRC"}, {"collection": "requirements", "prefix": "REQ"}]}
+    assert evaluate_writes(spec, run, "product-a") == expected
