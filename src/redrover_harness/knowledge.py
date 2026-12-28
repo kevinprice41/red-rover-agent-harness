@@ -200,6 +200,12 @@ FIXTURES: dict[str, dict[str, Any]] = {
 }
 
 
+class GatewayError(RuntimeError):
+    def __init__(self, tool: str, status: int, detail: str):
+        super().__init__(f"{tool} failed: {status} {detail}")
+        self.status = status
+
+
 class Knowledge:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -254,7 +260,7 @@ class Knowledge:
         )
         if response.is_error:
             detail = response.text.strip() or response.reason_phrase
-            raise RuntimeError(f"{tool} failed: {response.status_code} {detail}")
+            raise GatewayError(tool, response.status_code, detail)
         return response.json()
 
     def _fixture(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:

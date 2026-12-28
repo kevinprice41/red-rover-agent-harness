@@ -99,8 +99,12 @@ def exercise(hub, scratch):
             assert run["output"]["delivery"]["status"] == "pending"
             if generation == 1:
                 requirement = run["output"]["steps"]["decide"]["written"][0]["localId"]
+            path = f"/v1/runs/{run['run_id']}/delivery"
+            params = {"generation": generation + 1}
+            held = client.get(path, params=params)
+            assert held.status_code == 200 and held.json()["status"] in {"pending", "unverified"}, held.text
             project()
-            response = client.get(f"/v1/runs/{run['run_id']}/delivery", params={"generation": generation + 1})
+            response = client.get(path, params=params)
             assert response.status_code == 200 and response.json()["status"] == "verified", response.text
             assert calls == collections, calls
             print(f"{workflow} verified documents={len(calls)} at generation {generation + 1}")

@@ -219,3 +219,25 @@ def test_dependent_run_requires_verified_source_at_its_own_pin(harness, hub, mon
     assert target["status"] == "completed", target.get("error")
     assert target["requiresDelivery"] == source["run_id"]
     assert len(hub) == 1
+
+def test_gateway_denial_is_not_a_publication_delay(harness, hub, monkeypatch):
+    run = discover(harness, documentTypes=["Requirement"])
+    monkeypatch.setattr(harness.settings, "gateway_url", "http://graph.test")
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: httpx.Response(403, text="forbidden"))
+    result = harness.control.delivery(CALLER, run["run_id"], 43)
+    assert result["status"] == "unverified"
+    assert len(hub) == 1
+
+
+def test_second_record_can_block_the_entire_delivery(harness, hub, monkeypatch):
+    run = discover(harness, documentTypes=["Requirement", "SourceEvidence"])
+    records = {row["id"]: row["key"] for row in run["output"]["steps"]["decide"]["written"]}
+
+    def read(tool, args, authorization=None):
+        ident = args["hubId"]
+        version = "v2" if ":REQ-" in ident else "v1"
+        return {"generation": 43, "record": {"id": ident, "anchor": {"key": records[ident], "versionId": version}}}
+
+    monkeypatch.setattr(harness.knowledge, "call", read)
+    assert harness.control.delivery(CALLER, run["run_id"], 43)["status"] == "mismatch"
+    assert len(hub) == 2

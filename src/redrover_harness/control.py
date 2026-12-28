@@ -15,7 +15,7 @@ from redrover_harness.config import Settings
 from redrover_harness.contracts import GENERATOR_VERSION
 from redrover_harness.delivery import publication_status, write_status
 from redrover_harness.ids import new_id
-from redrover_harness.knowledge import Knowledge
+from redrover_harness.knowledge import GatewayError, Knowledge
 from redrover_harness.metrics import RUNS
 from redrover_harness.orchestrator import Orchestrator
 from redrover_harness.planner import PlanError, Planner
@@ -188,6 +188,8 @@ class ControlPlane:
             args = {"productId": namespace, "generation": generation, "hubId": row["id"]}
             try:
                 response = self.knowledge.call("get_document", args, caller.token or None)
+            except GatewayError as exc:
+                return {**result, "status": "pending"} if exc.status == 404 else result
             except (httpx.RequestError, ValueError):
                 return result
             except (RuntimeError, KeyError):
