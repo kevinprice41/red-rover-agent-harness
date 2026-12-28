@@ -189,6 +189,8 @@ class ControlPlane:
         if run["status"] != "waiting":
             raise ValueError("run is not waiting for input")
         session = self.sessions.require(run["session_id"], caller, namespace_of(run.get("scope")))
+        if isinstance(body.get("input"), dict) and "documentTypes" in body["input"]:
+            raise ValueError("documentTypes must be fixed at run creation")
         answers = body.get("answers") if isinstance(body.get("answers"), dict) else {}
         if not answers and body.get("answer"):
             answers = {"answer": body.get("answer")}

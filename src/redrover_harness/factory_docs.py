@@ -5,76 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-import httpx
-
-from redrover_harness.config import Settings
-from redrover_harness.scope import namespace_of, normalize_scope
-from redrover_harness.tools import Tools
-
-ID_RE = re.compile(r"\b([A-Z]+)-(\d+)\b")
-
-
-def local_id(value: Any) -> str:
-    text = str(value or "")
-    if ":" in text:
-        text = text.rsplit(":", 1)[-1]
-    return text
-
-
-def collect_ids(*groups: Any) -> set[str]:
-    found: set[str] = set()
-    for group in groups:
-        if isinstance(group, dict):
-            for key in ("localId", "id", "name"):
-                ident = local_id(group.get(key))
-                if ident:
-                    found.add(ident)
-            for nested in group.values():
-                found.update(collect_ids(nested))
-        elif isinstance(group, list):
-            for item in group:
-                found.update(collect_ids(item))
-        elif isinstance(group, str):
-            ident = local_id(group)
-            if ID_RE.fullmatch(ident):
-                found.add(ident)
-            else:
-                for match in ID_RE.finditer(group):
-                    found.add(match.group(0))
-    return found
-
-
-def next_id(prefix: str, existing: set[str]) -> str:
-    highest = 0
-    for item in existing:
-        match = ID_RE.fullmatch(item)
-        if match and match.group(1) == prefix:
-            highest = max(highest, int(match.group(2)))
-    return f"{prefix}-{highest + 1:02d}"
-
-
-def hub_ids(settings: Settings, namespace: str, authorization: str | None) -> set[str]:
-    if not settings.document_hub_url or not namespace:
-        return set()
-    headers = {}
-    if authorization:
-        headers["authorization"] = (
-            authorization if authorization.lower().startswith("bearer ") else f"Bearer {authorization}"
-        )
-    try:
-        response = httpx.get(
-            f"{settings.document_hub_url.rstrip('/')}/v1/products/{namespace}",
-            headers=headers,
-            timeout=10.0,
-        )
-        response.raise_for_status()
-    except Exception:
-        return set()
-    body = response.json()
-    found: set[str] = set()
-    for docs in (body.get("collections") or {}).values():
-        found.update(collect_ids(docs))
-    return found
+from redrover_harness.scope import namespace_of
 
 
 def _answer_text(answers: dict[str, Any] | None, goal: str) -> str:
@@ -103,67 +34,25 @@ def _writes(agent: dict[str, Any]) -> list[dict[str, str]]:
     return [{"collection": str(item), "type": str(item), "prefix": "DOC"} for item in collections]
 
 
-def propose_documents(
-    *,
-    tools: Tools,
-    settings: Settings,
-    agent: dict[str, Any],
-    scope: dict[str, Any],
-    goal: str,
-    answers: dict[str, Any] | None,
-    prior: dict[str, Any],
-    authorization: str | None,
-) -> list[dict[str, Any]]:
-    closed = normalize_scope(scope)
-    namespace = namespace_of(closed)
-    corpus = closed.get("corpus") or ("product" if namespace else "foundation")
-    existing = collect_ids(prior)
-    existing.update(hub_ids(settings, namespace, authorization))
-    excerpt = _answer_text(answers, goal)
-    written: list[dict[str, Any]] = []
-    for spec in _writes(agent):
-        local = next_id(spec["prefix"], existing)
-        collection = spec["collection"]
-        key = f"documentation/{corpus}/{namespace}/{collection}/{local}.md" if namespace else f"documentation/{corpus}/{collection}/{local}.md"
-        raw = f"""---
-id: {local}
-type: {spec["type"]}
-name: {goal}
-status: draft
-schemaVersion: "1.0"
----
-
-# {goal}
-
-## statement
-
-{excerpt}
-"""
-        receipt: dict[str, Any]
-        try:
-            receipt = tools.invoke(
-                "document.propose@1",
-                {"key": key, "raw": raw, "scope": closed, "collection": collection},
-                authorization,
-            )
-        except Exception as exc:
-            receipt = {"tool": "document.propose", "accepted": False, "reason": str(exc)}
-        written.append(
-            {
-                "id": f"doc:{corpus}:{namespace}:{local}" if namespace else f"doc:{corpus}:{local}",
-                "localId": local,
-                "name": goal,
-                "collection": collection,
-                "key": key,
-                "accepted": bool(receipt.get("accepted")),
-                "reason": receipt.get("reason"),
-            }
-        )
-        existing.add(local)
-    return written
+def propose_documents(tools, agent, run, answers):
+    """Narrow the agent's write contract before building any product keys."""
+    specs = _writes(agent)
+    inputs = run.get("input") or {}
+    requested = inputs.get("documentTypes")
+    if "documentTypes" in inputs:
+        if not isinstance(requested, list) or not requested or not all(isinstance(t, str) for t in requested):
+            raise ValueError("Expected a non-empty list of document types")
+        selected = [item for item in specs if item["type"] in requested]
+        if len(set(requested)) != len(requested) or sorted(item["type"] for item in selected) != sorted(requested):
+            raise ValueError("Expected distinct types from the agent write contract")
+        specs = selected
+    goal = run["goal"]
+    drafts = [{"name": goal, "body": "## statement\n\n" + _answer_text(answers, goal),
+               "collection": spec["collection"]} for spec in specs]
+    return propose_authored_documents(tools, agent, run, drafts, preview=requested is None)
 
 
-def propose_authored_documents(tools, agent, run, drafts):
+def propose_authored_documents(tools, agent, run, drafts, *, preview=False):
     """Validate the whole batch before proposing each selected, run-owned draft."""
     import json
     import uuid
@@ -204,13 +93,29 @@ def propose_authored_documents(tools, agent, run, drafts):
         raw = "\n".join(header) + "\n\n" + draft["body"].rstrip() + "\n"
         key = f"documentation/products/{namespace}/{collection}/{local}.md"
         payloads.append((local, draft, {"key": key, "raw": raw, "stage": agent.get("stage"), "scope": run["scope"], "collection": collection}))
+    expected = [] if preview else [{"id": f"doc:product:{namespace}:{local}", "key": payload["key"]} for local, _, payload in payloads]
     written = []
     for local, draft, payload in payloads:
+        row = {"id": f"doc:product:{namespace}:{local}", "localId": local, "name": draft["name"],
+               "collection": draft["collection"], "key": payload["key"]}
+        written.append(row)
+        if preview:
+            row["preview"] = True
+            continue
         try:
-            receipt = tools.invoke("document.propose@1", payload, run.get("token"))
+            result = tools.invoke("document.propose@1", payload, run.get("token"))
         except Exception as exc:
-            receipt = {"accepted": False, "reason": str(exc)}
-        written.append({"id": f"doc:product:{namespace}:{local}", "localId": local, "name": draft["name"],
-                        "collection": draft["collection"], "key": payload["key"], "accepted": bool(receipt.get("accepted")),
-                        "versionId": (receipt.get("receipt") or {}).get("versionId"), "reason": receipt.get("reason")})
-    return written
+            result = {"accepted": False, "reason": str(exc)}
+        result = result if isinstance(result, dict) else {}
+        accepted = result.get("accepted")
+        row.update(accepted=accepted if isinstance(accepted, bool) else None, reason=result.get("reason"))
+        receipt = result.get("receipt")
+        if accepted is not True or not isinstance(receipt, dict):
+            continue
+        document = receipt.get("document")
+        if isinstance(document, dict) and document.get("id") and receipt.get("key"):
+            if document["id"] != row["id"] or receipt["key"] != row["key"]:
+                row["receiptMismatch"] = True
+            else:
+                row["versionId"] = receipt.get("versionId")
+    return expected, written
