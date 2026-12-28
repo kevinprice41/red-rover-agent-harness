@@ -27,9 +27,9 @@ def hub(harness, monkeypatch):
     return calls
 
 
-def discover(harness, **inputs):
+def discover(harness, generation=42, **inputs):
     run = harness.control.start_run(CALLER, {
-        "scope": {"namespace": "product-a"}, "generation": 42, "workflow": "factory.discovery@1",
+        "scope": {"namespace": "product-a"}, "generation": generation, "workflow": "factory.discovery@1",
         "goal": "Discover owner access", "input": inputs,
     })
     assert run["status"] == "waiting"
@@ -197,3 +197,25 @@ def test_write_evidence_comes_only_from_the_named_step(harness, hub, variant, ex
         del rows[0]["versionId"]
     spec = {"step": "decide", "targets": [{"collection": "evidence", "prefix": "SRC"}, {"collection": "requirements", "prefix": "REQ"}]}
     assert evaluate_writes(spec, run, "product-a") == expected
+
+def test_dependent_run_requires_verified_source_at_its_own_pin(harness, hub, monkeypatch):
+    source = discover(harness, generation=41, documentTypes=["Requirement"])
+    row, = source["output"]["steps"]["decide"]["written"]
+    body = {"scope": {"namespace": "product-a"}, "workflow": "factory.architecture@1",
+            "goal": "Architect owner access", "generation": 42, "requiresDelivery": source["run_id"]}
+    call = harness.knowledge.call
+    version = "other"
+
+    def read(tool, args, authorization=None):
+        if tool == "get_document" and args.get("hubId") == row["id"]:
+            return {"generation": 42, "record": {"id": row["id"], "anchor": {"key": row["key"], "versionId": version}}}
+        return call(tool, args, authorization)
+
+    monkeypatch.setattr(harness.knowledge, "call", read)
+    with pytest.raises(ValueError, match="mismatch"):
+        harness.control.start_run(CALLER, body)
+    version = "v1"
+    target = harness.control.start_run(CALLER, body)
+    assert target["status"] == "completed", target.get("error")
+    assert target["requiresDelivery"] == source["run_id"]
+    assert len(hub) == 1

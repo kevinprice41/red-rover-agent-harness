@@ -82,6 +82,13 @@ class ControlPlane:
         if generation > served:
             RUNS.labels("deny").inc()
             raise PlanError(f"generation {generation} is invisible")
+        if "requiresDelivery" in body:
+            source = body["requiresDelivery"]
+            if not isinstance(source, str) or not source.strip():
+                raise ValueError("requiresDelivery must name a run")
+            delivery = self.delivery(caller, source, generation)
+            if delivery["namespace"] != namespace or delivery["status"] != "verified":
+                raise ValueError(f"Required delivery for {namespace} is not verified ({delivery['status']})")
         session_id = body.get("sessionId")
         if session_id:
             session = self.sessions.require(str(session_id), caller, namespace)
@@ -104,6 +111,8 @@ class ControlPlane:
             "updated_at": utcnow(),
             "token": caller.token,
         }
+        if "requiresDelivery" in body:
+            run["requiresDelivery"] = body["requiresDelivery"]
         self.store.put_run(run)
         self.progress.emit(run, "run.accepted", text="The run was accepted.")
         self.sessions.record_turn(session["session_id"], run["run_id"], goal)
