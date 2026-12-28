@@ -286,7 +286,11 @@ class Knowledge:
                 "factoryRelease": "2026.12",
                 "ontologyVersion": "1",
                 "foundation": {"classes": ["Requirement", "DesignFlow", "Specification"], "predicates": ["specifies", "realizes"]},
-                "foundationObjectPins": {"classes": {"Requirement": 1, "DesignFlow": 1, "Specification": 1}, "predicates": {"specifies": 1, "realizes": 1}, "concepts": {}, "shapes": {}},
+                "foundationObjectPins": {
+                    "classes": {"Requirement": 1, "DesignFlow": 1, "Specification": 1},
+                    "predicates": {"specifies": 1, "realizes": 1},
+                    "concepts": {}, "shapes": {},
+                },
                 "productOntology": {"objects": objects, "key": f"documentation/products/{product_id}/ontology/manifest.yaml"},
                 "extension": extension,
                 "concepts": [{"name": name, "layer": "product", **spec} for name, spec in (extension.get("concepts") or {}).items()],

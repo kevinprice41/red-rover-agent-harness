@@ -46,7 +46,10 @@ def test_discovery_goal_runs_factory_discovery(harness):
     assert resumed["output"]["steps"]["decide"]["answers"]["answer"] == "The owner still cannot finish the open path."
     assert resumed["output"]["steps"]["interview"]["answers"]["answer"] == "The owner still cannot finish the open path."
     written = resumed["output"]["steps"]["decide"]["written"]
-    assert {item["collection"] for item in written} == {"clients", "industries", "policies", "organizations", "groups", "users", "roles", "permissions", "features", "objectives", "journeys", "interactions", "preferences", "outcomes", "discovery", "evidence", "requirements"}
+    assert {item["collection"] for item in written} == {
+        "clients", "industries", "policies", "organizations", "groups", "users", "roles", "permissions",
+        "features", "objectives", "journeys", "interactions", "preferences", "outcomes", "discovery", "evidence", "requirements",
+    }
     assert all(item["localId"] for item in written)
 
 
