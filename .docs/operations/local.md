@@ -1,5 +1,7 @@
 # Run the harness locally
 
+See [Verify factory document delivery](document-delivery.md) for scoped draft writes and published reads.
+
 Local source runs read `../red-rover-hub/corpus/registry/`. Set `REGISTRY_DIR` for a different checkout. The local image build takes a snapshot of the same directory. The control plane listens on `8080`. The local console runs from red-rover-local on port 4180.
 
 ```bash
