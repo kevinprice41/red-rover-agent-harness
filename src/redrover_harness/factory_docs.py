@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -37,14 +38,18 @@ def _writes(agent: dict[str, Any]) -> list[dict[str, str]]:
     return [{"collection": str(item), "type": str(item), "prefix": "DOC"} for item in collections]
 
 
+def _validate_types(requested):
+    if not isinstance(requested, list) or not requested or not all(isinstance(t, str) and t.strip() for t in requested):
+        raise ValueError("documentTypes must be a non-empty list of document types")
+
+
 def propose_documents(tools, agent, run, answers):
     """Narrow the agent's write contract before building any product keys."""
     specs = _writes(agent)
     inputs = run.get("input") or {}
-    requested = inputs.get("documentTypes")
     if "documentTypes" in inputs:
-        if not isinstance(requested, list) or not requested or not all(isinstance(t, str) for t in requested):
-            raise ValueError("Expected a non-empty list of document types")
+        requested = inputs["documentTypes"]
+        _validate_types(requested)
         selected = [item for item in specs if item["type"] in requested]
         if len(set(requested)) != len(requested) or sorted(item["type"] for item in selected) != sorted(requested):
             raise ValueError("Expected distinct types from the agent write contract")
@@ -52,13 +57,11 @@ def propose_documents(tools, agent, run, answers):
     goal = run["goal"]
     drafts = [{"name": goal, "body": "## statement\n\n" + _answer_text(answers, goal),
                "collection": spec["collection"]} for spec in specs]
-    return propose_authored_documents(tools, agent, run, drafts, preview=requested is None)
+    return propose_authored_documents(tools, agent, run, drafts, preview="documentTypes" not in inputs)
 
 
 def propose_authored_documents(tools, agent, run, drafts, *, preview=False):
     """Validate the whole batch before proposing each selected, run-owned draft."""
-    import json
-
     if not isinstance(drafts, list) or not drafts:
         raise ValueError("Expected one or more authored document proposals")
     specs = {item["collection"]: item for item in _writes(agent)}
@@ -76,6 +79,11 @@ def propose_authored_documents(tools, agent, run, drafts, *, preview=False):
         local = assigned_id(run, namespace, spec["prefix"], index)
         aliases[f"$draft{index + 1}"] = local
         prepared.append((draft, spec, local))
+    inputs = run.get("input") or {}
+    if "documentTypes" in inputs:
+        _validate_types(inputs["documentTypes"])
+        if sorted(inputs["documentTypes"]) != sorted(spec["type"] for _, spec, _ in prepared):
+            raise ValueError("Drafts do not match the requested documentTypes")
     payloads = []
     for draft, spec, local in prepared:
         collection = spec["collection"]

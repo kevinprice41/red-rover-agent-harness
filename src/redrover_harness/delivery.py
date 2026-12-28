@@ -36,6 +36,7 @@ def write_status(namespace, expected, written):
             return "unverified"
     return "mismatch" if targets else "pending"
 
+
 def publication_status(response, row, generation):
     if not isinstance(response, dict) or type(response.get("generation")) is not int:
         return "unverified"
