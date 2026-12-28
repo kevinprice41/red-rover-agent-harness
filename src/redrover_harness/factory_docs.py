@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+import httpx
+
 from redrover_harness.scope import namespace_of
 
 
@@ -104,8 +106,11 @@ def propose_authored_documents(tools, agent, run, drafts, *, preview=False):
             continue
         try:
             result = tools.invoke("document.propose@1", payload, run.get("token"))
-        except Exception as exc:
-            result = {"accepted": False, "reason": str(exc)}
+        except httpx.HTTPStatusError as exc:
+            code = exc.response.status_code
+            result = {"accepted": False if 400 <= code < 500 and code != 408 else None, "reason": f"Hub HTTP {code}"}
+        except (httpx.RequestError, ValueError):
+            result = {"accepted": None, "reason": "No usable Hub receipt"}
         result = result if isinstance(result, dict) else {}
         accepted = result.get("accepted")
         row.update(accepted=accepted if isinstance(accepted, bool) else None, reason=result.get("reason"))

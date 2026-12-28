@@ -160,6 +160,15 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
             _raise(exc)
             raise
 
+    @app.get("/v1/runs/{run_id}/delivery")
+    def delivery(run_id: str, generation: int, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller = _caller(harness, authorization)
+        try:
+            return harness.control.delivery(caller, run_id, generation)
+        except Exception as exc:
+            _raise(exc)
+            raise
+
     @app.get("/v1/runs/{run_id}/events")
     def run_events(
         run_id: str,

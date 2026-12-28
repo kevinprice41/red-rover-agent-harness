@@ -93,3 +93,50 @@ def test_invalid_receipt_cannot_establish_delivery(harness, monkeypatch, receipt
     run = discover(harness, documentTypes=["Requirement"])
     assert run["status"] == "completed"
     assert run["output"]["delivery"]["status"] == status
+
+@pytest.mark.parametrize("change,status", [
+    ("none", "verified"), ("older", "pending"), ("wrong_version", "mismatch"),
+    ("wrong_id", "mismatch"), ("wrong_key", "mismatch"), ("missing", "unverified"),
+    ("unavailable", "pending"), ("bad_generation", "unverified"),
+])
+def test_delivery_reads_the_requested_generation(harness, hub, monkeypatch, change, status):
+    run = discover(harness, documentTypes=["Requirement"])
+    key = hub[0]["key"]
+    ident = "doc:product:product-a:" + key.split("/")[-1][:-3]
+    calls = []
+
+    def read(tool, args, authorization=None):
+        calls.append((tool, args))
+        if change == "unavailable":
+            raise RuntimeError("publication held")
+        return {"generation": 42 if change == "older" else "43" if change == "bad_generation" else 43,
+                "record": {"id": "doc:product:product-b:REQ-01" if change == "wrong_id" else ident,
+                           "anchor": {"key": "wrong" if change == "wrong_key" else key,
+                                      "versionId": {"missing": None, "wrong_version": "v2"}.get(change, "v1")}}}
+
+    monkeypatch.setattr(harness.knowledge, "call", read)
+    result = harness.control.delivery(CALLER, run["run_id"], 43)
+    assert result["status"] == status
+    assert calls == [("get_document", {"productId": "product-a", "generation": 43, "hubId": ident})]
+    assert len(hub) == 1
+    assert harness.control.get_run(CALLER, run["run_id"])["generation"] == 42
+
+def test_delivery_rechecks_owner_and_pin(harness, hub):
+    run = discover(harness, documentTypes=["Requirement"])
+    other = Caller(subject="different", environment_id="local", scopes=CALLER.scopes)
+    with pytest.raises(PermissionError):
+        harness.control.delivery(other, run["run_id"], 43)
+    with pytest.raises(ValueError, match="generation"):
+        harness.control.delivery(CALLER, run["run_id"], 42)
+    assert len(hub) == 1
+
+
+def test_delivery_does_not_retry_an_uncertain_write(harness, hub, monkeypatch):
+    def timeout(url, *, json, **kw):
+        hub.append(json)
+        raise httpx.ReadTimeout("timeout")
+
+    monkeypatch.setattr(httpx, "put", timeout)
+    run = discover(harness, documentTypes=["Requirement"])
+    assert harness.control.delivery(CALLER, run["run_id"], 43)["status"] == "unverified"
+    assert len(hub) == 1

@@ -34,3 +34,19 @@ def write_status(namespace, expected, written):
         if row.get("accepted") is not True or not _text(row.get("versionId")):
             return "unverified"
     return "mismatch" if targets else "pending"
+
+def publication_status(response, row, generation):
+    if not isinstance(response, dict) or type(response.get("generation")) is not int:
+        return "unverified"
+    if response["generation"] != generation:
+        return "pending" if response["generation"] < generation else "mismatch"
+    if response.get("projectionVersion", generation) != generation:
+        return "mismatch"
+    record = response.get("record")
+    if not isinstance(record, dict) or not isinstance(record.get("anchor"), dict):
+        return "unverified"
+    anchor = record["anchor"]
+    observed = record.get("id"), anchor.get("key"), anchor.get("versionId")
+    if not all(_text(field) for field in observed):
+        return "unverified"
+    return "verified" if observed == (row["id"], row["key"], row["versionId"]) else "mismatch"

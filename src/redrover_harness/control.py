@@ -6,11 +6,14 @@ import threading
 import time
 from typing import Any
 
+import httpx
+
 from redrover_harness.audit import emit_audit
 from redrover_harness.auth import AuthError, Caller, authorize_scope
 from redrover_harness.codemode import CodeModeError
 from redrover_harness.config import Settings
 from redrover_harness.contracts import GENERATOR_VERSION
+from redrover_harness.delivery import publication_status, write_status
 from redrover_harness.ids import new_id
 from redrover_harness.knowledge import Knowledge
 from redrover_harness.metrics import RUNS
@@ -153,6 +156,37 @@ class ControlPlane:
         run = self._owned_run(caller, run_id)
         plan = self.store.latest_plan(run["plan_id"]) if run.get("plan_id") else None
         return self._public_run(run, (plan or {}).get("body") if plan else None)
+
+    def delivery(self, caller: Caller, run_id: str, generation: int) -> dict[str, Any]:
+        """Check publication without advancing the run's read pin or repeating a write."""
+        run = self._owned_run(caller, run_id)
+        if generation <= run["generation"]:
+            raise ValueError("Expected a publication generation later than the run pin")
+        namespace = namespace_of(run["scope"])
+        result = {"runId": run_id, "namespace": namespace, "generation": generation, "status": "unverified"}
+        if run["status"] != "completed":
+            return result
+        step = ((run.get("output") or {}).get("steps") or {}).get("decide") or {}
+        expected, rows = step.get("expectedWrites"), step.get("written")
+        if expected == []:
+            return {**result, "status": "not_requested"}
+        status = write_status(namespace, expected, rows)
+        if status != "pending":
+            return {**result, "status": status}
+        if "get_document@1" not in (run.get("planTools") or []):
+            return result
+        for row in rows:
+            args = {"productId": namespace, "generation": generation, "hubId": row["id"]}
+            try:
+                response = self.knowledge.call("get_document", args, caller.token or None)
+            except (httpx.RequestError, ValueError):
+                return result
+            except (RuntimeError, KeyError):
+                return {**result, "status": "pending"}
+            status = publication_status(response, row, generation)
+            if status != "verified":
+                return {**result, "status": status, "id": row["id"]}
+        return {**result, "status": "verified"}
 
     def events(self, caller: Caller, run_id: str, after: int = 0) -> list[dict[str, Any]]:
         self._owned_run(caller, run_id)
