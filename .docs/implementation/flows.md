@@ -1,0 +1,129 @@
+# Flows
+
+Current flows as implemented.
+
+## Start and execute a run
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant HTTP as control_app
+  participant CP as ControlPlane
+  participant PL as Planner
+  participant REG as Registry
+  participant OR as Orchestrator
+  participant WK as Worker
+  participant ST as Store
+  Client->>HTTP: POST /v1/runs
+  HTTP->>CP: start_run wait false
+  CP->>ST: put_run accepted
+  CP->>PL: plan
+  PL->>REG: refresh, pin, dial, align
+  CP->>ST: put_run planned
+  CP-->>Client: 202 run snapshot
+  CP->>CP: daemon thread
+  CP->>OR: run
+  loop each step
+    OR->>WK: execute
+    WK->>REG: pin catalogDigest
+    OR->>ST: checkpoint and put_run
+  end
+  Client->>HTTP: GET /v1/runs/{id}/events
+```
+
+Cancel is checked between steps. A running step is not interrupted.
+
+## Wait for input or a gate
+
+```mermaid
+flowchart TD
+  Step[Worker.execute]
+  Step --> Tool[tool]
+  Step --> Code[code]
+  Step --> Agent[agent]
+  Step --> Think[think]
+  Step --> Cond[condition]
+  Step --> Replan[replan]
+  Tool --> Need{needsInput or unanswered gate?}
+  Code --> Need
+  Agent --> Need
+  Think --> Need
+  Cond --> Need
+  Need -->|yes| Wait[status waiting]
+  Need -->|no| Next[checkpoint and continue]
+  Wait --> Input[POST input or gates]
+  Input --> Dispatch[dispatch again]
+  Replan --> NewPlan[planner revision plus one]
+```
+
+Discovery currently waits on the agent step until the caller posts an answer. Product review with `recordId` completes without asking. A workflow gate parks after the named step until `input.gates` contains that gate id.
+
+## Code mode
+
+```mermaid
+flowchart LR
+  Align[align codeMode]
+  Source{LiteLLM configured?}
+  Model[generate source]
+  Fixture[fixture script]
+  Sandbox[AST check and exec]
+  Align --> Source
+  Source -->|yes and Bedrock on| Model
+  Source -->|no| Fixture
+  Model -->|local failure| Fixture
+  Model --> Sandbox
+  Fixture --> Sandbox
+```
+
+When model generation is refused because Bedrock is off, the step fails. Local model failure falls back to the fixture script.
+
+## Evaluations
+
+```mermaid
+flowchart LR
+  subgraph control_pod
+    C[control_app]
+    RC[RemoteEvaluationClient]
+  end
+  subgraph eval_pod
+    E[eval_app]
+    ES[EvaluationService]
+  end
+  C -->|EVAL_URL| E
+  E -->|HARNESS_URL /v1/runs| C
+```
+
+On process `all` or local control without `EVAL_URL`, evaluation cases run in the same process. On the review profile, control proxies to eval, and eval posts case runs back to control.
+
+## Process split
+
+```text
+Kubernetes review: harness control | registry | session | orchestrator | worker | eval
+Kubernetes local:  harness control | registry | session | orchestrator | worker
+Run path:          plan and execute live in the control process
+                   registry, session, and worker expose HTTP subsets
+                   orchestrator process serves probes
+                   eval scores cases and calls control when HARNESS_URL is set
+```
+
+## Image and promotion
+
+```mermaid
+flowchart TD
+  Hub[hub corpus/registry]
+  CI[ci.yaml]
+  Rel[release.yaml]
+  Pro[promote.yaml]
+  ECR[tenant ECR]
+  GitOps[red-rover-gitops PR]
+  Hub --> CI
+  Hub --> Rel
+  Hub --> Pro
+  Rel --> ECR
+  Pro --> ECR
+  Pro --> GitOps
+```
+
+CI builds `linux/arm64` and does not push. Release pushes `harness-<tag>` and `harness-<sha>`. Promote pushes `harness-<sha>-<hubCommit>`, reads the digest, fails on CRITICAL or HIGH scan counts, and opens a GitOps pull request.
+
+Local `scripts/local-build.sh` builds `red-rover/harness:local`, imports it into k3d cluster `red-rover`, applies `deploy/local`, and restarts the five local Deployments.
