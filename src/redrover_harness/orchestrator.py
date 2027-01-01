@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from redrover_harness.audit import emit_audit
+from redrover_harness.delivery import write_status
 from redrover_harness.metrics import STEPS
 from redrover_harness.progress import Progress, completion_text
 from redrover_harness.session import SessionService
@@ -268,6 +269,12 @@ class Orchestrator:
         decide = prior.get("decide") or prior.get("act") or prior.get("explain") or prior.get("compose") or prior.get("code") or {}
         if not selection:
             selection = decide.get("selection")
+        delivery = {}
+        if "expectedWrites" in decide:
+            expected = decide["expectedWrites"]
+            namespace = (plan.get("scope") or {}).get("namespace")
+            status = write_status(namespace, expected, decide.get("written")) if expected else "not_requested"
+            delivery = {"delivery": {"status": status}}
         result = None
         for step in prior.values():
             if isinstance(step, dict) and "result" in step and step.get("codeMode"):
@@ -278,6 +285,7 @@ class Orchestrator:
             "selection": selection,
             "statement": decide.get("statement"),
             "documents": decide.get("documents"),
+            **delivery,
             "scope": plan.get("scope"),
             "stage": plan.get("stage"),
             "collections": decide.get("collections") or plan.get("collections"),

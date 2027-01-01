@@ -102,7 +102,9 @@ Collection labels for knowledge reads:
 
 Starting a run authorizes the namespace, then `run` on the scope labels. A named workflow or codeMode is authorized for `run` on that capability's labels. After planning, a goal-selected workflow is authorized the same way.
 
-Run reads require `run.caller_sub == caller.subject`, then `authorize_scope` and `read` on the run scope. Session reads require the same caller and `read` on the session scope. When a namespace is supplied on reuse, the session namespace must match.
+Run reads require `run.caller_sub == caller.subject`, then `authorize_scope` and `read` on the run scope. Delivery reads use the same ownership check. Session reads require the same caller and `read` on the session scope. When a namespace is supplied on reuse, the session namespace must match.
+
+Plan collections `write` keep only names allowed by `allowed_collections`, which checks `read` on the hub labels. Factory writes require the selected collection on that plan write list. The run thread does not bind caller access. Hub still enforces `write` on the forwarded token.
 
 Evaluation list with a namespace authorizes that namespace and `read` on the scope labels. A definition with a non-empty `scope` authorizes that scope and `read` on get. Start authorizes `run` on the request scope labels.
 

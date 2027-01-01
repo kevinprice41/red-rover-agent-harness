@@ -37,7 +37,7 @@ Without MCP:
 
 ## Documents and ontology
 
-`document.propose` puts the argument object to `{DOCUMENT_HUB_URL}/v1/documents`. Missing hub URL returns `accepted: false` and reason `document service is not configured`.
+`document.propose` puts the argument object to `{DOCUMENT_HUB_URL}/v1/documents`. Missing hub URL returns `accepted: false` and reason `document service is not configured`. A successful put returns `accepted: true` and the Hub receipt. HTTP errors raise. The factory writer maps those errors to `accepted: false` or `accepted: null`.
 
 `ontology.read` calls knowledge `get_ontology`.
 

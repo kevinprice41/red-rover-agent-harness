@@ -2,79 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
 import httpx
 
-from redrover_harness.config import Settings
-from redrover_harness.scope import namespace_of, normalize_scope
-from redrover_harness.tools import Tools
-
-ID_RE = re.compile(r"\b([A-Z]+)-(\d+)\b")
-
-
-def local_id(value: Any) -> str:
-    text = str(value or "")
-    if ":" in text:
-        text = text.rsplit(":", 1)[-1]
-    return text
-
-
-def collect_ids(*groups: Any) -> set[str]:
-    found: set[str] = set()
-    for group in groups:
-        if isinstance(group, dict):
-            for key in ("localId", "id", "name"):
-                ident = local_id(group.get(key))
-                if ident:
-                    found.add(ident)
-            for nested in group.values():
-                found.update(collect_ids(nested))
-        elif isinstance(group, list):
-            for item in group:
-                found.update(collect_ids(item))
-        elif isinstance(group, str):
-            ident = local_id(group)
-            if ID_RE.fullmatch(ident):
-                found.add(ident)
-            else:
-                for match in ID_RE.finditer(group):
-                    found.add(match.group(0))
-    return found
-
-
-def next_id(prefix: str, existing: set[str]) -> str:
-    highest = 0
-    for item in existing:
-        match = ID_RE.fullmatch(item)
-        if match and match.group(1) == prefix:
-            highest = max(highest, int(match.group(2)))
-    return f"{prefix}-{highest + 1:02d}"
-
-
-def hub_ids(settings: Settings, namespace: str, authorization: str | None) -> set[str]:
-    if not settings.document_hub_url or not namespace:
-        return set()
-    headers = {}
-    if authorization:
-        headers["authorization"] = (
-            authorization if authorization.lower().startswith("bearer ") else f"Bearer {authorization}"
-        )
-    try:
-        response = httpx.get(
-            f"{settings.document_hub_url.rstrip('/')}/v1/products/{namespace}",
-            headers=headers,
-            timeout=10.0,
-        )
-        response.raise_for_status()
-    except Exception:
-        return set()
-    body = response.json()
-    found: set[str] = set()
-    for docs in (body.get("collections") or {}).values():
-        found.update(collect_ids(docs))
-    return found
+from redrover_harness.auth import allowed, collection_labels, current_access
+from redrover_harness.delivery import assigned_id
+from redrover_harness.scope import namespace_of
 
 
 def _answer_text(answers: dict[str, Any] | None, goal: str) -> str:
@@ -103,71 +39,52 @@ def _writes(agent: dict[str, Any]) -> list[dict[str, str]]:
     return [{"collection": str(item), "type": str(item), "prefix": "DOC"} for item in collections]
 
 
-def propose_documents(
-    *,
-    tools: Tools,
-    settings: Settings,
-    agent: dict[str, Any],
-    scope: dict[str, Any],
-    goal: str,
-    answers: dict[str, Any] | None,
-    prior: dict[str, Any],
-    authorization: str | None,
-) -> list[dict[str, Any]]:
-    closed = normalize_scope(scope)
-    namespace = namespace_of(closed)
-    corpus = closed.get("corpus") or ("product" if namespace else "foundation")
-    existing = collect_ids(prior)
-    existing.update(hub_ids(settings, namespace, authorization))
-    excerpt = _answer_text(answers, goal)
-    written: list[dict[str, Any]] = []
-    for spec in _writes(agent):
-        local = next_id(spec["prefix"], existing)
-        collection = spec["collection"]
-        key = f"documentation/{corpus}/{namespace}/{collection}/{local}.md" if namespace else f"documentation/{corpus}/{collection}/{local}.md"
-        raw = f"""---
-id: {local}
-type: {spec["type"]}
-name: {goal}
-status: draft
-schemaVersion: "1.0"
----
-
-# {goal}
-
-## statement
-
-{excerpt}
-"""
-        receipt: dict[str, Any]
-        try:
-            receipt = tools.invoke(
-                "document.propose@1",
-                {"key": key, "raw": raw, "scope": closed, "collection": collection},
-                authorization,
-            )
-        except Exception as exc:
-            receipt = {"tool": "document.propose", "accepted": False, "reason": str(exc)}
-        written.append(
-            {
-                "id": f"doc:{corpus}:{namespace}:{local}" if namespace else f"doc:{corpus}:{local}",
-                "localId": local,
-                "name": goal,
-                "collection": collection,
-                "key": key,
-                "accepted": bool(receipt.get("accepted")),
-                "reason": receipt.get("reason"),
-            }
-        )
-        existing.add(local)
-    return written
+def _validate_types(requested: Any) -> list[str]:
+    valid = isinstance(requested, list) and requested and all(isinstance(item, str) and item.strip() for item in requested)
+    if not valid:
+        raise ValueError("documentTypes must be a non-empty list of document types")
+    if len(set(requested)) != len(requested):
+        raise ValueError("Expected distinct types from the agent write contract")
+    return [str(item) for item in requested]
 
 
-def propose_authored_documents(tools, agent, run, drafts):
+def _select_types(specs: list[dict[str, str]], requested: Any) -> list[dict[str, str]]:
+    types = _validate_types(requested)
+    selected = [item for item in specs if item["type"] in types]
+    if sorted(item["type"] for item in selected) != sorted(types):
+        raise ValueError("Expected distinct types from the agent write contract")
+    return selected
+
+
+def _require_plan_writes(run: dict[str, Any], collections: list[str]) -> None:
+    allowed_writes = set((run.get("collections") or {}).get("write") or [])
+    namespace = namespace_of(run.get("scope") or {})
+    access = current_access()
+    for collection in collections:
+        if collection not in allowed_writes:
+            raise ValueError(f"Document collection {collection} is outside the plan write set")
+        labels = collection_labels(namespace, collection)
+        if access is not None and not access.unrestricted and not allowed(access, "write", labels):
+            raise ValueError(f"Caller cannot write {collection}")
+
+
+def propose_documents(tools, agent, run, answers):
+    """Narrow the agent's write contract before building any product keys."""
+    specs = _writes(agent)
+    inputs = run.get("input") or {}
+    preview = "documentTypes" not in inputs
+    if not preview:
+        specs = _select_types(specs, inputs["documentTypes"])
+    goal = str(run.get("goal") or "")
+    drafts = [
+        {"name": goal, "body": "## statement\n\n" + _answer_text(answers, goal), "collection": spec["collection"]}
+        for spec in specs
+    ]
+    return propose_authored_documents(tools, agent, run, drafts, preview=preview)
+
+
+def propose_authored_documents(tools, agent, run, drafts, *, preview: bool = False):
     """Validate the whole batch before proposing each selected, run-owned draft."""
-    import json
-    import uuid
-
     if not isinstance(drafts, list) or not drafts:
         raise ValueError("Expected one or more authored document proposals")
     specs = {item["collection"]: item for item in _writes(agent)}
@@ -182,10 +99,16 @@ def propose_authored_documents(tools, agent, run, drafts):
         if not all(isinstance(draft.get(field), str) and draft[field].strip() for field in ("name", "body")):
             raise ValueError("Authored documents require a name and Markdown body")
         spec = specs[draft["collection"]]
-        key = f"{namespace}/{run['run_id']}/{run.get('created_at')}/{index}"
-        local = f"{spec['prefix']}-{uuid.uuid5(uuid.NAMESPACE_URL, key).int}"
+        local = assigned_id(run, namespace, spec["prefix"], index)
         aliases[f"$draft{index + 1}"] = local
         prepared.append((draft, spec, local))
+    inputs = run.get("input") or {}
+    if "documentTypes" in inputs:
+        _validate_types(inputs["documentTypes"])
+        if sorted(inputs["documentTypes"]) != sorted(spec["type"] for _, spec, _ in prepared):
+            raise ValueError("Drafts do not match the requested documentTypes")
+    if not preview:
+        _require_plan_writes(run, [spec["collection"] for _, spec, _ in prepared])
     payloads = []
     for draft, spec, local in prepared:
         collection = spec["collection"]
@@ -196,21 +119,63 @@ def propose_authored_documents(tools, agent, run, drafts):
         for predicate, targets in links.items():
             if predicate not in agent.get("documentPredicates", []) or not isinstance(targets, list):
                 raise ValueError("Undeclared document link")
-            if any(not isinstance(t, str) or not t or (t.startswith("$") and t not in aliases) for t in targets):
+            invalid = any(
+                not isinstance(target, str) or not target or (target.startswith("$") and target not in aliases)
+                for target in targets
+            )
+            if invalid:
                 raise ValueError("Invalid document link target")
-            fields.append(f"{predicate}: {json.dumps([aliases.get(t, t) for t in targets])}")
-        header = ["---", f"id: {local}", f"type: {spec['type']}", f"name: {json.dumps(draft['name'])}",
-                  "status: draft", 'schemaVersion: "1.0"', *fields, "---"]
+            fields.append(f"{predicate}: {json.dumps([aliases.get(target, target) for target in targets])}")
+        header = [
+            "---",
+            f"id: {local}",
+            f"type: {spec['type']}",
+            f"name: {json.dumps(draft['name'])}",
+            "status: draft",
+            'schemaVersion: "1.0"',
+            *fields,
+            "---",
+        ]
         raw = "\n".join(header) + "\n\n" + draft["body"].rstrip() + "\n"
         key = f"documentation/products/{namespace}/{collection}/{local}.md"
-        payloads.append((local, draft, {"key": key, "raw": raw, "stage": agent.get("stage"), "scope": run["scope"], "collection": collection}))
+        payloads.append(
+            (
+                local,
+                draft,
+                {"key": key, "raw": raw, "stage": agent.get("stage"), "scope": run["scope"], "collection": collection},
+            )
+        )
+    expected = [] if preview else [{"id": f"doc:product:{namespace}:{local}", "key": payload["key"]} for local, _, payload in payloads]
     written = []
     for local, draft, payload in payloads:
+        row = {
+            "id": f"doc:product:{namespace}:{local}",
+            "localId": local,
+            "name": draft["name"],
+            "collection": draft["collection"],
+            "key": payload["key"],
+        }
+        written.append(row)
+        if preview:
+            row["preview"] = True
+            continue
         try:
-            receipt = tools.invoke("document.propose@1", payload, run.get("token"))
-        except Exception as exc:
-            receipt = {"accepted": False, "reason": str(exc)}
-        written.append({"id": f"doc:product:{namespace}:{local}", "localId": local, "name": draft["name"],
-                        "collection": draft["collection"], "key": payload["key"], "accepted": bool(receipt.get("accepted")),
-                        "versionId": (receipt.get("receipt") or {}).get("versionId"), "reason": receipt.get("reason")})
-    return written
+            result = tools.invoke("document.propose@1", payload, run.get("token"))
+        except httpx.HTTPStatusError as exc:
+            code = exc.response.status_code
+            result = {"accepted": False if 400 <= code < 500 and code != 408 else None, "reason": f"Hub HTTP {code}"}
+        except (httpx.RequestError, ValueError):
+            result = {"accepted": None, "reason": "No usable Hub receipt"}
+        result = result if isinstance(result, dict) else {}
+        accepted = result.get("accepted")
+        row.update(accepted=accepted if isinstance(accepted, bool) else None, reason=result.get("reason"))
+        receipt = result.get("receipt")
+        if accepted is not True or not isinstance(receipt, dict):
+            continue
+        document = receipt.get("document")
+        if isinstance(document, dict) and document.get("id") and receipt.get("key"):
+            if document["id"] != row["id"] or receipt["key"] != row["key"]:
+                row["receiptMismatch"] = True
+            else:
+                row["versionId"] = receipt.get("versionId")
+    return expected, written

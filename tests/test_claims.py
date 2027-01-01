@@ -192,10 +192,6 @@ def test_hub_and_gateway_calls_forward_caller_token(monkeypatch):
             body = {"entries": [], "hits": [], "documents": []}
         return SimpleNamespace(is_error=False, status_code=200, json=lambda: body, text="", reason_phrase="OK")
 
-    def capture_get(url, headers=None, timeout=None):
-        seen.append(str((headers or {}).get("authorization") or ""))
-        return SimpleNamespace(is_error=False, status_code=200, json=lambda: {"collections": {}}, raise_for_status=lambda: None)
-
     client, harness = _client(
         monkeypatch,
         GATEWAY_URL="http://gateway.test",
@@ -203,7 +199,6 @@ def test_hub_and_gateway_calls_forward_caller_token(monkeypatch):
     )
     monkeypatch.setattr(harness.knowledge, "settings", harness.settings)
     monkeypatch.setattr("redrover_harness.knowledge.httpx.post", capture_post)
-    monkeypatch.setattr("redrover_harness.factory_docs.httpx.get", capture_get)
     token = _token()
     started = client.post(
         "/v1/runs",

@@ -47,6 +47,7 @@ A capability name without a version fails resolve and align. Listed capabilities
 | `POST /v1/runs` | 202 | `start_run(..., wait=False)` |
 | `GET /v1/runs` | 200 | Caller's runs |
 | `GET /v1/runs/{run_id}` | 200 | Public run |
+| `GET /v1/runs/{run_id}/delivery` | 200 | Publication check. Query `generation` is required. Authenticates and binds access |
 | `GET /v1/runs/{run_id}/events` | 200 SSE | `after` query or `Last-Event-ID`. `follow` default true |
 | `POST /v1/runs/{run_id}/cancel` | 200 | Cancel if not already terminal |
 | `POST /v1/runs/{run_id}/input` | 202 | Resume a waiting run |
@@ -61,7 +62,7 @@ The stream yields `id: <seq>` and `data: <json>`. If follow is true and no event
 
 ### Start body
 
-Required: `goal`. Scope from `scope` object or string. Optional `generation`, `sessionId`, `workflow`, `codeMode`, `input`. `productId` or `product_id` on the body is rejected: `scope is required; productId is not part of the harness contract`.
+Required: `goal`. Scope from `scope` object or string. Optional `generation`, `sessionId`, `workflow`, `codeMode`, `input`, `requiresDelivery`. `input.documentTypes` selects generic factory writes. `productId` or `product_id` on the body is rejected: `scope is required; productId is not part of the harness contract`.
 
 ## Evaluations on control and eval
 

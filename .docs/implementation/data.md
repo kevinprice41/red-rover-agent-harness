@@ -29,11 +29,13 @@ Gateway arguments copy namespace to `productId`. The harness HTTP contract rejec
 
 ## Run
 
-Created with `run_id`, `session_id`, `environment_id`, `scope`, `namespace`, `caller_sub`, `goal`, `generation`, `workflow`, `codeMode`, `input`, `status`, timestamps, and `token`.
+Created with `run_id`, `session_id`, `environment_id`, `scope`, `namespace`, `caller_sub`, `goal`, `generation`, `workflow`, `codeMode`, `input`, `status`, timestamps, and `token`. Optional `requiresDelivery` names a source run. `input.documentTypes` selects generic factory writes.
 
 After planning: `plan_id`, `skills`. During execution: `catalogDigest`, `collections`, `citations`, `planTools`, `facts`, `waiting`, `progress`, `output`, `error`.
 
-Public run omits `token` and adds checkpoints, plan, and progress.
+A factory decide step stores `expectedWrites` and `written`. Written rows may include `preview`, `accepted`, `versionId`, and `receiptMismatch`. Completed factory output may include `delivery.status` as the write-time snapshot.
+
+Public run omits `token` and adds checkpoints, plan, and progress. ClickHouse `runs` columns stay as they are. Current reads use the process map.
 
 ## Plan
 
@@ -79,4 +81,4 @@ Case result: `caseId`, `case`, `runId`, `status`, `passed`, `assertions`, `outpu
 
 ## Identifiers
 
-Process-local counters: `ses`, `run`, `pln`, `fct`, `atm`, `trn`, `evr`, `evt`. Format `{prefix}_{n:02d}`. Restart resets the counters. `new_uuid` exists and is unused by the run path. Authored document local ids use uuid5.
+Process-local counters: `ses`, `run`, `pln`, `fct`, `atm`, `trn`, `evr`, `evt`. Format `{prefix}_{n:02d}`. Restart resets the counters. `new_uuid` exists and is unused by the run path. Factory document local ids use uuid5.

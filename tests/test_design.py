@@ -6,8 +6,8 @@ import pytest
 from redrover_harness.auth import Caller
 
 
-@pytest.mark.parametrize("component,accepted", [(False, True), (True, True), (True, False)])
-def test_requirement_first_design(harness, monkeypatch, component, accepted):
+@pytest.mark.parametrize("component,accepted,wrong_type", [(False, True, False), (True, True, False), (True, False, False), (True, True, True)])
+def test_requirement_first_design(harness, monkeypatch, component, accepted, wrong_type):
     prefix = "doc:product:product-a:"
     req, source, theme, card = [prefix + key for key in ("REQ-01", "SRC-01", "DS-01", "CMP-01")]
     rows = [(req, "requirements", "Requirement"), (source, "evidence", "SourceEvidence"),
@@ -44,9 +44,16 @@ def test_requirement_first_design(harness, monkeypatch, component, accepted):
     monkeypatch.setattr(harness.tools, "invoke", invoke)
     monkeypatch.setattr(harness.worker, "models", SimpleNamespace(configured=True, complete_json=complete_json))
     caller = Caller(subject="designer", environment_id="local", scopes=frozenset({"product-a"}))
+    inputs = {"requirementIds": ["REQ-01"]}
+    if wrong_type:
+        inputs["documentTypes"] = ["DesignFlow"]
     run = harness.control.start_run(caller, {"scope": {"namespace": "product-a"}, "generation": 42,
                                              "workflow": "factory.design@2", "goal": "Design the resume experience",
-                                             "input": {"requirementIds": ["REQ-01"]}})
+                                             "input": inputs})
+    if wrong_type:
+        assert run["status"] == "failed" and "documentTypes" in str(run.get("error") or "")
+        assert not writes
+        return
     assert run["status"] == "completed", run.get("error")
     assert reads == [req, theme, source if component else card]
     assert len(writes) == 1 and writes[0]["raw"].endswith(body + "\n")

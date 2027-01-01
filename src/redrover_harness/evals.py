@@ -14,6 +14,7 @@ import httpx
 from redrover_harness.audit import emit_audit
 from redrover_harness.auth import Caller, authorize_action, authorize_scope, bound_access, scope_labels
 from redrover_harness.config import Settings
+from redrover_harness.delivery import evaluate_writes
 from redrover_harness.eval_store import MemoryEvalStore
 from redrover_harness.ids import new_id
 from redrover_harness.scope import ScopeError, namespace_of, parse_scope
@@ -396,6 +397,9 @@ class EvaluationService:
             actual = output.get("result") if output.get("result") is not None else output
             passed = _contains(actual, expected)
             return _result(kind, passed, {"expected": expected})
+        if kind == "writesAccepted":
+            status = evaluate_writes(spec, run, namespace)
+            return _result(kind, status == "accepted", {"status": status, "step": spec.get("step")})
         if kind == "waitResume":
             needed = bool(case.get("callerInput"))
             passed = (not needed and run.get("status") == "completed") or (needed and waited and run.get("status") == "completed")

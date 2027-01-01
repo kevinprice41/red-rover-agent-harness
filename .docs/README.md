@@ -34,4 +34,5 @@ Current-state documentation for this repository. Pages are taken from source, te
 ```text
 .docs/
   implementation/     current state of the repository
+  tech-design/        sequenced enhancement history
 ```

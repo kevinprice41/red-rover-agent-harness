@@ -216,9 +216,9 @@ class Worker:
                 if agent.get("authoredDocuments"):
                     if "document.propose@1" not in allowed or "document.propose@1" not in self._plan_tools(run):
                         raise RuntimeError("Pinned document proposal capability is required")
-                    written = propose_authored_documents(self.tools, agent, run, parsed.get("documents"))
-                    accepted = [item for item in written if item["accepted"]]
-                    return {"agent": step["capability"], "written": written, "documents": accepted,
+                    expected, written = propose_authored_documents(self.tools, agent, run, parsed.get("documents"))
+                    accepted = [item for item in written if item.get("accepted") is True]
+                    return {"agent": step["capability"], "expectedWrites": expected, "written": written, "documents": accepted,
                             "sourceCitations": list(context.sources) if context else [], "statement": parsed.get("statement"),
                             "allowedTools": sorted(allowed)}
                 requested = self._requested_input(parsed, run, step)
@@ -292,19 +292,13 @@ class Worker:
         if answers and prior.get("interview") is not None:
             prior = dict(prior)
             prior["interview"] = {**(prior.get("interview") or {}), "answers": answers}
+        expected: list[dict[str, Any]] = []
         written: list[dict[str, Any]] = []
         if "document.propose@1" in allowed:
-            written = propose_documents(
-                tools=self.tools,
-                settings=self.settings,
-                agent=agent,
-                scope=run.get("scope") or {},
-                goal=str(run.get("goal") or ""),
-                answers=answers,
-                prior=prior,
-                authorization=run.get("token"),
-            )
-            documents.extend(written)
+            if "document.propose@1" not in self._plan_tools(run):
+                raise RuntimeError("Pinned document proposal capability is required")
+            expected, written = propose_documents(self.tools, agent, run, answers)
+            documents.extend(item for item in written if item.get("accepted") is True)
         citations = [item.get("id") for item in documents if isinstance(item, dict) and item.get("id")]
         finished = {
             "agent": f"{agent['id']}@{agent['version']}",
@@ -313,6 +307,7 @@ class Worker:
             "collections": agent.get("collections") or {},
             "documents": documents,
             "citations": citations,
+            "expectedWrites": expected,
             "written": written,
             "answers": answers or {},
             "statement": (result or {}).get("statement") or f"{agent['name']} completed {run['goal']}",

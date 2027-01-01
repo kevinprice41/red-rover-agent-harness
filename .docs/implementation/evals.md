@@ -14,7 +14,7 @@ Current fixtures:
 | `eval.factory.discovery@1` | `product-a` | wait | waitResume, toolChosen `web.search@1`, generationPinned, noLoomWrite |
 | `eval.product-b.inventory@1` | `product-b` | zero units | fixtureOutput `{itemIds:["ITEM-01"]}`, importAllowList, generationPinned, noLoomWrite |
 
-Each definition targets one workflow ref, model alias `staging`, and `minPassRate` 1.0. Discovery case supplies one caller input.
+Each definition targets one workflow ref, model alias `staging`, and `minPassRate` 1.0. Discovery case supplies one caller input. The seeded Discovery case still scores wait and resume. It does not assert Hub acceptance.
 
 ## Publish
 
@@ -62,6 +62,7 @@ A case passes only when every assertion passes and the run status is `completed`
 | `cites` | Hub id, with `{namespace}` replaced, is in plan or output citations |
 | `fixtureOutput` | Expected fixture object is contained in `output.result` or output |
 | `waitResume` | No caller input and completed, or caller input, waited, and completed |
+| `writesAccepted` | Rebuilds expected run-owned ids from case targets and scores `accepted` only when the named step has a complete versioned Hub batch. Independent of `waitResume` |
 | `generationPinned` | Plan or run generation equals execution generation |
 | `noLoomWrite` | Always passes. Detail `writes: []` |
 | `importAllowList` | Step `libraries` are a subset of plan libraries |

@@ -24,13 +24,13 @@ If the agent names codeMode and does not write, the first codeMode item runs and
 
 If `BEDROCK_ENABLED` is false and the agent has `modelAlias` and does not write, the step is refused.
 
-When LiteLLM is configured, the worker asks for JSON. Alias `reasoning` sets `reasoning_effort=medium`. Document-context agents may request more reads. Authored-document agents require `document.propose@1` and write through `propose_authored_documents`. Model `needsInput` parks the run unless caller answers already exist.
+When LiteLLM is configured, the worker asks for JSON. Alias `reasoning` sets `reasoning_effort=medium`. Document-context agents may request more reads. Authored-document agents require `document.propose@1` on the agent and on the plan, then write through `propose_authored_documents`. Model `needsInput` parks the run unless caller answers already exist.
 
 If the model call fails, write agents may continue without a model unless they author documents. Non-write agents re-raise.
 
 Without a model, authored-document agents fail. Local fallback may park when skill `ask-user` is present and either a prior result has empty `answers` or a named tool has `collectsCallerInput`. Otherwise the worker picks the first registry entry whose kind is in scope kinds, default `component`, and returns a selection of component, version `1.0.0`, and entity id from prior load or input.
 
-Write agents call `propose_documents` when `document.propose@1` is allowed. Discovery currently writes clients through requirements collections after the interview answer.
+Write agents call `propose_documents` when `document.propose@1` is on the agent and on the plan allow-list. Both write paths store `expectedWrites` and `written`. `documents` keeps only rows with `accepted is True`. Preview rows stay on `written`. Discovery without `documentTypes` previews clients through requirements after the interview answer.
 
 ## Think steps
 
