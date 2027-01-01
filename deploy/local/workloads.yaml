@@ -1,40 +1,40 @@
 # Local profile. Control, registry, session, orchestrator, and worker. Evaluations run in-process on the control plane.
-# Model calls go to LiteLLM in namespace inference.
+# Model calls go to LiteLLM in namespace foundations.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: harness
-  namespace: agents
+  namespace: foundations
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: registry
-  namespace: agents
+  namespace: foundations
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: session
-  namespace: agents
+  namespace: foundations
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: orchestrator
-  namespace: agents
+  namespace: foundations
 ---
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: worker
-  namespace: agents
+  namespace: foundations
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: harness
-  namespace: agents
+  namespace: foundations
 spec:
   replicas: 1
   selector:
@@ -72,20 +72,20 @@ spec:
             - name: REQUIRE_AUTH
               value: "false"
             - name: GATEWAY_URL
-              value: http://semantic-gateway.knowledge.svc:8080
+              value: http://semantic-gateway.foundations.svc:8080
             - name: DOCUMENT_HUB_URL
-              value: http://document-hub.apps.svc:4177
+              value: http://document-hub.foundations.svc:4177
             - name: LITELLM_URL
-              value: http://litellm.inference.svc:4000
+              value: http://litellm.foundations.svc:4000
             - name: LITELLM_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: litellm
                   key: LITELLM_API_KEY
             - name: REGISTRY_URL
-              value: http://registry.agents.svc:8080
+              value: http://registry.foundations.svc:8080
             - name: SESSION_URL
-              value: http://session.agents.svc:8080
+              value: http://session.foundations.svc:8080
             - name: CLICKHOUSE_HOST
               value: clickhouse-data.data.svc.cluster.local
             - name: CLICKHOUSE_USER
@@ -121,7 +121,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: harness
-  namespace: agents
+  namespace: foundations
 spec:
   type: NodePort
   selector:
@@ -136,7 +136,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: registry
-  namespace: agents
+  namespace: foundations
 spec:
   replicas: 1
   selector:
@@ -204,7 +204,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: registry
-  namespace: agents
+  namespace: foundations
 spec:
   selector:
     app.kubernetes.io/name: registry
@@ -217,7 +217,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: session
-  namespace: agents
+  namespace: foundations
 spec:
   replicas: 1
   selector:
@@ -285,7 +285,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: session
-  namespace: agents
+  namespace: foundations
 spec:
   selector:
     app.kubernetes.io/name: session
@@ -298,7 +298,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: orchestrator
-  namespace: agents
+  namespace: foundations
 spec:
   replicas: 1
   selector:
@@ -334,7 +334,7 @@ spec:
             - name: STORE_BACKEND
               value: clickhouse
             - name: SESSION_URL
-              value: http://session.agents.svc:8080
+              value: http://session.foundations.svc:8080
             - name: CLICKHOUSE_HOST
               value: clickhouse-data.data.svc.cluster.local
             - name: CLICKHOUSE_USER
@@ -368,7 +368,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: orchestrator
-  namespace: agents
+  namespace: foundations
 spec:
   selector:
     app.kubernetes.io/name: orchestrator
@@ -381,7 +381,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: worker
-  namespace: agents
+  namespace: foundations
 spec:
   replicas: 1
   selector:
@@ -415,18 +415,18 @@ spec:
             - name: OTEL_SERVICE_NAME
               value: harness-worker
             - name: GATEWAY_URL
-              value: http://semantic-gateway.knowledge.svc:8080
+              value: http://semantic-gateway.foundations.svc:8080
             - name: DOCUMENT_HUB_URL
-              value: http://document-hub.apps.svc:4177
+              value: http://document-hub.foundations.svc:4177
             - name: LITELLM_URL
-              value: http://litellm.inference.svc:4000
+              value: http://litellm.foundations.svc:4000
             - name: LITELLM_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: litellm
                   key: LITELLM_API_KEY
             - name: SESSION_URL
-              value: http://session.agents.svc:8080
+              value: http://session.foundations.svc:8080
           readinessProbe:
             httpGet:
               path: /readyz
@@ -451,7 +451,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: worker
-  namespace: agents
+  namespace: foundations
 spec:
   selector:
     app.kubernetes.io/name: worker
@@ -464,7 +464,7 @@ apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
   name: harness
-  namespace: agents
+  namespace: foundations
   labels:
     red-rover.io/metrics: "true"
 spec:
