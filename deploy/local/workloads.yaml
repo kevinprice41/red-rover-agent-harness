@@ -37,6 +37,8 @@ metadata:
   namespace: foundations
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: harness
@@ -97,14 +99,24 @@ spec:
                   key: agents_writer
             - name: ENVIRONMENT_ID
               value: acme-primary
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
           readinessProbe:
             httpGet:
               path: /readyz
               port: http
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
+            timeoutSeconds: 5
+            failureThreshold: 6
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -123,14 +135,13 @@ metadata:
   name: harness
   namespace: foundations
 spec:
-  type: NodePort
+  type: LoadBalancer
   selector:
     app.kubernetes.io/name: harness
   ports:
     - name: http
       port: 8080
       targetPort: http
-      nodePort: 30080
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -139,6 +150,8 @@ metadata:
   namespace: foundations
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: registry
@@ -182,14 +195,24 @@ spec:
                 secretKeyRef:
                   name: clickhouse-users
                   key: agents_writer
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
           readinessProbe:
             httpGet:
               path: /readyz
               port: http
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
+            timeoutSeconds: 5
+            failureThreshold: 6
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -222,6 +245,8 @@ metadata:
   namespace: foundations
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: session
@@ -265,14 +290,24 @@ spec:
                 secretKeyRef:
                   name: clickhouse-users
                   key: agents_writer
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
           readinessProbe:
             httpGet:
               path: /readyz
               port: http
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
+            timeoutSeconds: 5
+            failureThreshold: 6
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -305,6 +340,8 @@ metadata:
   namespace: foundations
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: orchestrator
@@ -350,14 +387,24 @@ spec:
                 secretKeyRef:
                   name: clickhouse-users
                   key: agents_writer
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
           readinessProbe:
             httpGet:
               path: /readyz
               port: http
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
+            timeoutSeconds: 5
+            failureThreshold: 6
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -390,6 +437,8 @@ metadata:
   namespace: foundations
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: worker
@@ -435,14 +484,24 @@ spec:
                   key: LITELLM_API_KEY
             - name: SESSION_URL
               value: http://session.foundations.svc:8080
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
           readinessProbe:
             httpGet:
               path: /readyz
               port: http
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
+            timeoutSeconds: 5
+            failureThreshold: 6
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

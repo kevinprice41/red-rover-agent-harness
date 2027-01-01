@@ -76,7 +76,7 @@ A plan stores `catalogDigest`. Pin of an unavailable digest fails. See [registry
 ./scripts/local-build.sh
 ```
 
-The script builds `red-rover/harness:local`, imports it into k3d cluster `red-rover`, applies `deploy/local`, and restarts the five local Deployments. Control is NodePort `30080`. The local profile has no eval Deployment. Evaluations run in the control process.
+The script builds `red-rover/harness:local`, applies `deploy/local`, and restarts the five local Deployments. Control is LoadBalancer `8080`. The local profile has no eval Deployment. Evaluations run in the control process.
 
 ## Checks
 

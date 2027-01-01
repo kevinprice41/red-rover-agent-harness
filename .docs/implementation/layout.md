@@ -109,8 +109,8 @@ Runtime dependencies: FastAPI, uvicorn, pydantic, pydantic-settings, PyYAML, cli
 | `deploy/kustomize/base/kustomization.yaml` | Namespace `foundations`, resource `workloads.yaml` |
 | `deploy/kustomize/base/workloads.yaml` | Six ServiceAccounts, six Deployments, six Services, PodMonitor |
 | `deploy/local/kustomization.yaml` | Namespace `foundations`, resource `workloads.yaml` |
-| `deploy/local/workloads.yaml` | Five processes, local image, NodePort, OTLP, no eval |
-| `scripts/local-build.sh` | Build, import into k3d, apply local kustomize, restart five Deployments |
+| `deploy/local/workloads.yaml` | Five processes, local image, LoadBalancer control Service, OTLP, no eval |
+| `scripts/local-build.sh` | Build, apply local kustomize, restart five Deployments |
 | `scripts/promote-gitops.py` | Clone GitOps, rewrite harness image pins, open a pull request |
 | `scripts/check-manifests.py` | Parse base YAML, reject leftover name, require gateway and LiteLLM URLs |
 | `.github/workflows/ci.yaml` | Lint, test, manifest check, arm64 image build |

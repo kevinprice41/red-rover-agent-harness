@@ -87,7 +87,7 @@ ConfigMap `harness` and Secret `clickhouse-users` are not defined in this reposi
 
 ## Local profile
 
-Five ServiceAccounts and Deployments. No eval. Image `red-rover/harness:local`, `imagePullPolicy: IfNotPresent`. No node selector and no resource requests. Control Service is NodePort `30080`.
+Five ServiceAccounts and Deployments. No eval. Image `red-rover/harness:local`, `imagePullPolicy: IfNotPresent`. No node selector and no resource requests. Control Service is LoadBalancer `8080`.
 
 Every local process sets `OTEL_EXPORTER_OTLP_ENDPOINT=http://collector-gateway.observability.svc:4317` and `OTEL_SERVICE_NAME=harness-<role>`.
 

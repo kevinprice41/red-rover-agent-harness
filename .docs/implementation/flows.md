@@ -176,4 +176,4 @@ flowchart TD
 
 CI builds `linux/arm64` and does not push. Release pushes `harness-<tag>` and `harness-<sha>`. Promote pushes `harness-<sha>-<hubCommit>`, reads the digest, fails on CRITICAL or HIGH scan counts, and opens a GitOps pull request.
 
-Local `scripts/local-build.sh` builds `red-rover/harness:local`, imports it into k3d cluster `red-rover`, applies `deploy/local`, and restarts the five local Deployments.
+Local `scripts/local-build.sh` builds `red-rover/harness:local`, applies `deploy/local`, and restarts the five local Deployments.
