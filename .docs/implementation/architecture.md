@@ -82,7 +82,7 @@ worker       args: worker      MCP_BASE_URL, GATEWAY_URL, LITELLM_URL
 eval         args: eval        HARNESS_URL
 ```
 
-Control sets `EVAL_URL`, so cluster evaluation HTTP on the control plane is a proxy to `http://eval.agents.svc:8080`. The eval process sets `HARNESS_URL`, so case runs are `POST`ed to `http://harness.agents.svc:8080/v1/runs` and then polled.
+Control sets `EVAL_URL`, so cluster evaluation HTTP on the control plane is a proxy to `http://eval.foundations.svc:8080`. The eval process sets `HARNESS_URL`, so case runs are `POST`ed to `http://harness.foundations.svc:8080/v1/runs` and then polled.
 
 Control also sets `REGISTRY_URL` and `SESSION_URL`. No source module reads those settings. The orchestrator and worker manifests set `SESSION_URL`. The orchestrator process serves probes only. The worker process executes `POST /v1/steps` against its own in-process Worker. Control never posts to that route.
 

@@ -24,11 +24,11 @@ def main() -> int:
             print(f"{path} still uses a leftover name", file=sys.stderr)
             return 1
     workloads = (BASE / "workloads.yaml").read_text()
-    if "semantic-gateway.knowledge.svc:8080" not in workloads:
-        print("workloads.yaml must call semantic-gateway.knowledge.svc:8080", file=sys.stderr)
+    if "semantic-gateway.foundations.svc:8080" not in workloads:
+        print("workloads.yaml must call semantic-gateway.foundations.svc:8080", file=sys.stderr)
         return 1
-    if "litellm.inference.svc:4000" not in workloads:
-        print("workloads.yaml must call litellm.inference.svc:4000", file=sys.stderr)
+    if "litellm.foundations.svc:4000" not in workloads:
+        print("workloads.yaml must call litellm.foundations.svc:4000", file=sys.stderr)
         return 1
     dockerfile = ROOT / "docker" / "Dockerfile"
     if not dockerfile.exists():

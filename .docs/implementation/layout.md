@@ -102,9 +102,9 @@ Runtime dependencies: FastAPI, uvicorn, pydantic, pydantic-settings, PyYAML, cli
 | --- | --- |
 | `docker/Dockerfile` | Image build. User 65534. Copies hub catalog, evals, and `.docs` |
 | `.dockerignore` | Excludes venv, git, caches, tests, deploy, workflows, `.hub` |
-| `deploy/kustomize/base/kustomization.yaml` | Namespace `agents`, resource `workloads.yaml` |
+| `deploy/kustomize/base/kustomization.yaml` | Namespace `foundations`, resource `workloads.yaml` |
 | `deploy/kustomize/base/workloads.yaml` | Six ServiceAccounts, six Deployments, six Services, PodMonitor |
-| `deploy/local/kustomization.yaml` | Namespace `agents`, resource `workloads.yaml` |
+| `deploy/local/kustomization.yaml` | Namespace `foundations`, resource `workloads.yaml` |
 | `deploy/local/workloads.yaml` | Five processes, local image, NodePort, OTLP, no eval |
 | `scripts/local-build.sh` | Build, import into k3d, apply local kustomize, restart five Deployments |
 | `scripts/promote-gitops.py` | Clone GitOps, rewrite harness image pins, open a pull request |

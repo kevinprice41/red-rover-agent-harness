@@ -42,12 +42,12 @@ PodMonitor `harness` scrapes `/metrics` on port `http` for `app.kubernetes.io/pa
 | --- | --- |
 | `STORE_BACKEND` | `clickhouse` |
 | `REQUIRE_AUTH` | `true` |
-| `GATEWAY_URL` | `http://semantic-gateway.knowledge.svc:8080` |
-| `DOCUMENT_HUB_URL` | `http://document-hub.apps.svc:4177` |
-| `LITELLM_URL` | `http://litellm.inference.svc:4000` |
-| `REGISTRY_URL` | `http://registry.agents.svc:8080` |
-| `SESSION_URL` | `http://session.agents.svc:8080` |
-| `EVAL_URL` | `http://eval.agents.svc:8080` |
+| `GATEWAY_URL` | `http://semantic-gateway.foundations.svc:8080` |
+| `DOCUMENT_HUB_URL` | `http://document-hub.foundations.svc:4177` |
+| `LITELLM_URL` | `http://litellm.foundations.svc:4000` |
+| `REGISTRY_URL` | `http://registry.foundations.svc:8080` |
+| `SESSION_URL` | `http://session.foundations.svc:8080` |
+| `EVAL_URL` | `http://eval.foundations.svc:8080` |
 | `CLICKHOUSE_HOST` | `clickhouse-data.data.svc.cluster.local` |
 | `CLICKHOUSE_USER` | `agents_reader` |
 | `CLICKHOUSE_PASSWORD` | Secret `clickhouse-users` key `agents_reader` |
@@ -58,11 +58,11 @@ PodMonitor `harness` scrapes `/metrics` on port `http` for `app.kubernetes.io/pa
 
 ### registry, session, orchestrator
 
-All three set `STORE_BACKEND=clickhouse`, host `clickhouse-data.data.svc.cluster.local`, user `agents_writer`, password key `agents_writer`. Orchestrator also sets `SESSION_URL=http://session.agents.svc:8080`.
+All three set `STORE_BACKEND=clickhouse`, host `clickhouse-data.data.svc.cluster.local`, user `agents_writer`, password key `agents_writer`. Orchestrator also sets `SESSION_URL=http://session.foundations.svc:8080`.
 
 ### worker
 
-No ClickHouse settings and no `STORE_BACKEND`. Sets gateway, document hub, LiteLLM, `SESSION_URL`, and `MCP_BASE_URL=http://mcp.apps.svc:8080`.
+No ClickHouse settings and no `STORE_BACKEND`. Sets gateway, document hub, LiteLLM, `SESSION_URL`, and `MCP_BASE_URL=http://mcp.acme.svc:8080`.
 
 ### eval
 
@@ -70,8 +70,8 @@ No ClickHouse settings and no `STORE_BACKEND`. Sets gateway, document hub, LiteL
 | --- | --- |
 | `STORE_BACKEND` | `clickhouse` |
 | `REQUIRE_AUTH` | `true` |
-| `HARNESS_URL` | `http://harness.agents.svc:8080` |
-| `GATEWAY_URL` | `http://semantic-gateway.knowledge.svc:8080` |
+| `HARNESS_URL` | `http://harness.foundations.svc:8080` |
+| `GATEWAY_URL` | `http://semantic-gateway.foundations.svc:8080` |
 | `CLICKHOUSE_HOST` | `clickhouse-data.data.svc.cluster.local` |
 | `CLICKHOUSE_USER` | `evals_writer` |
 | `ENVIRONMENT_ID` | ConfigMap `harness` key `environmentId` |
@@ -130,4 +130,4 @@ Promote reads the ECR registry from the login action output. Release reads `vars
 
 ## Manifest check
 
-`scripts/check-manifests.py` reads `deploy/kustomize/base/*.yaml` only. It requires `kind:`, rejects the leftover prior-product name, requires `semantic-gateway.knowledge.svc:8080` and `litellm.inference.svc:4000` in `workloads.yaml`, and requires the Dockerfile. Local manifests are not parsed. Current result: `parsed 2 manifests`.
+`scripts/check-manifests.py` reads `deploy/kustomize/base/*.yaml` only. It requires `kind:`, rejects the leftover prior-product name, requires `semantic-gateway.foundations.svc:8080` and `litellm.foundations.svc:4000` in `workloads.yaml`, and requires the Dockerfile. Local manifests are not parsed. Current result: `parsed 2 manifests`.

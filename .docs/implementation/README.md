@@ -40,7 +40,7 @@ Cluster GitOps lives in `red-rover-gitops`. This repository owns the process ima
 | --- | --- |
 | `src/redrover_harness/` | Control plane, registry, planner, session, orchestrator, worker, evaluations, tools, and stores |
 | `evals/` | Three evaluation definitions, three cases, and three fixtures |
-| `deploy/kustomize/base/` | Review Kubernetes profile: six processes in namespace `agents` |
+| `deploy/kustomize/base/` | Review Kubernetes profile: six processes in namespace `foundations` |
 | `deploy/local/` | Local Kubernetes profile: five processes, NodePort `30080`, no eval Deployment |
 | `docker/Dockerfile` | `python:3.12-slim-bookworm` image. Hub catalog copied to `/app/registry` |
 | `tests/` | Pytest suite. Current run: 61 passed |
