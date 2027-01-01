@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from redrover_harness.auth import authenticate, authorize_scope
+from redrover_harness.auth import authenticate, authorize_scope, bound_access
 from redrover_harness.config import Settings, load_settings
 from redrover_harness.control import http_error
 from redrover_harness.metrics import READY, REQUESTS, metrics_payload
@@ -47,6 +47,11 @@ def _caller(harness: Harness, authorization: str | None):
         raise HTTPException(status_code=status, detail=message) from exc
 
 
+def _bound(harness: Harness, authorization: str | None):
+    caller = _caller(harness, authorization)
+    return caller, bound_access(caller.access)
+
+
 def _raise(exc: Exception) -> None:
     status, message = http_error(exc)
     raise HTTPException(status_code=status, detail=message) from exc
@@ -73,75 +78,83 @@ def control_app(settings: Settings | None = None, harness: Harness | None = None
 
     @app.post("/v1/registry")
     def registry(body: dict[str, Any] | None = None, authorization: str | None = Header(default=None)) -> dict[str, Any]:
-        caller = _caller(harness, authorization)
+        caller, access = _bound(harness, authorization)
         try:
-            harness.registry.refresh()
-            scope = parse_scope(body or {})
-            authorize_scope(caller, scope)
-            kind = str((body or {}).get("kind") or "") or None
-            include_all = not scope.get("namespace") and not scope.get("refs")
-            return {
-                "digest": harness.registry.digest(),
-                "packageDigest": harness.registry.package_digest,
-                "scope": scope,
-                "capabilities": harness.registry.list(scope, kind=kind, include_all=include_all),
-            }
+            with access:
+                harness.registry.refresh()
+                scope = parse_scope(body or {})
+                authorize_scope(caller, scope)
+                kind = str((body or {}).get("kind") or "") or None
+                include_all = not scope.get("namespace") and not scope.get("refs")
+                return {
+                    "digest": harness.registry.digest(),
+                    "packageDigest": harness.registry.package_digest,
+                    "scope": scope,
+                    "capabilities": harness.registry.list(scope, kind=kind, include_all=include_all),
+                }
         except Exception as exc:
             _raise(exc)
             raise
 
     @app.post("/v1/registry/search")
     def registry_search(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
-        caller = _caller(harness, authorization)
+        caller, access = _bound(harness, authorization)
         try:
-            scope = parse_scope(body)
-            authorize_scope(caller, scope)
-            query = str(body.get("query") or body.get("q") or scope.get("query") or "")
-            return {"scope": scope, "hits": harness.registry.search(query, scope)}
+            with access:
+                scope = parse_scope(body)
+                authorize_scope(caller, scope)
+                query = str(body.get("query") or body.get("q") or scope.get("query") or "")
+                return {"scope": scope, "hits": harness.registry.search(query, scope)}
         except Exception as exc:
             _raise(exc)
             raise
 
     @app.post("/v1/registry/dial")
     def registry_dial(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
-        caller = _caller(harness, authorization)
+        caller, access = _bound(harness, authorization)
         try:
-            scope = parse_scope(body)
-            authorize_scope(caller, scope)
-            return harness.registry.dial(scope, ref=body.get("ref"))
+            with access:
+                scope = parse_scope(body)
+                authorize_scope(caller, scope)
+                return harness.registry.dial(scope, ref=body.get("ref"))
         except Exception as exc:
             _raise(exc)
             raise
 
     @app.post("/v1/registry/resolve")
     def registry_resolve(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
-        caller = _caller(harness, authorization)
+        caller, access = _bound(harness, authorization)
         try:
-            if body.get("scope") is not None:
-                authorize_scope(caller, parse_scope(body))
-            ref = str(body.get("ref") or "")
-            if body.get("align"):
-                return harness.registry.align(ref)
-            return harness.registry.resolve(ref)
+            with access:
+                if body.get("scope") is not None:
+                    authorize_scope(caller, parse_scope(body))
+                ref = str(body.get("ref") or "")
+                if body.get("align"):
+                    return harness.registry.align(ref)
+                return harness.registry.resolve(ref)
         except Exception as exc:
             _raise(exc)
             raise
 
     @app.get("/v1/registry/{capability_id}")
     def registry_get(capability_id: str, version: str | None = None, authorization: str | None = Header(default=None)) -> dict[str, Any]:
-        _caller(harness, authorization)
+        _, access = _bound(harness, authorization)
         try:
-            ref = f"{capability_id}@{version}" if version else capability_id
-            return harness.registry.resolve(ref) if "@" in ref else {k: v for k, v in harness.registry.get(ref).items() if k != "_source"}
+            with access:
+                ref = f"{capability_id}@{version}" if version else capability_id
+                if "@" in ref:
+                    return harness.registry.resolve(ref)
+                return {k: v for k, v in harness.registry.get(ref).items() if k != "_source"}
         except Exception as exc:
             _raise(exc)
             raise
 
     @app.post("/v1/runs")
     def start_run(body: dict[str, Any], authorization: str | None = Header(default=None)) -> JSONResponse:
-        caller = _caller(harness, authorization)
+        caller, access = _bound(harness, authorization)
         try:
-            return JSONResponse(harness.control.start_run(caller, body, wait=False), status_code=202)
+            with access:
+                return JSONResponse(harness.control.start_run(caller, body, wait=False), status_code=202)
         except Exception as exc:
             _raise(exc)
             raise
@@ -419,32 +432,61 @@ def registry_app(settings: Settings | None = None, harness: Harness | None = Non
     _health(app, "registry", harness.registry.ping)
 
     @app.post("/v1/registry")
-    def registry(body: dict[str, Any] | None = None) -> dict[str, Any]:
-        harness.registry.refresh()
-        scope = parse_scope(body or {})
-        kind = str((body or {}).get("kind") or "") or None
-        include_all = not scope.get("namespace") and not scope.get("refs")
-        return {
-            "digest": harness.registry.digest(),
-            "scope": scope,
-            "capabilities": harness.registry.list(scope, kind=kind, include_all=include_all),
-        }
+    def registry(body: dict[str, Any] | None = None, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller, access = _bound(harness, authorization)
+        try:
+            with access:
+                harness.registry.refresh()
+                scope = parse_scope(body or {})
+                authorize_scope(caller, scope)
+                kind = str((body or {}).get("kind") or "") or None
+                include_all = not scope.get("namespace") and not scope.get("refs")
+                return {
+                    "digest": harness.registry.digest(),
+                    "scope": scope,
+                    "capabilities": harness.registry.list(scope, kind=kind, include_all=include_all),
+                }
+        except Exception as exc:
+            _raise(exc)
+            raise
 
     @app.post("/v1/registry/search")
-    def registry_search(body: dict[str, Any]) -> dict[str, Any]:
-        scope = parse_scope(body)
-        query = str(body.get("query") or body.get("q") or scope.get("query") or "")
-        return {"scope": scope, "hits": harness.registry.search(query, scope)}
+    def registry_search(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller, access = _bound(harness, authorization)
+        try:
+            with access:
+                scope = parse_scope(body)
+                authorize_scope(caller, scope)
+                query = str(body.get("query") or body.get("q") or scope.get("query") or "")
+                return {"scope": scope, "hits": harness.registry.search(query, scope)}
+        except Exception as exc:
+            _raise(exc)
+            raise
 
     @app.post("/v1/registry/dial")
-    def registry_dial(body: dict[str, Any]) -> dict[str, Any]:
-        scope = parse_scope(body)
-        return harness.registry.dial(scope, ref=body.get("ref"))
+    def registry_dial(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller, access = _bound(harness, authorization)
+        try:
+            with access:
+                scope = parse_scope(body)
+                authorize_scope(caller, scope)
+                return harness.registry.dial(scope, ref=body.get("ref"))
+        except Exception as exc:
+            _raise(exc)
+            raise
 
     @app.post("/v1/registry/resolve")
-    def resolve(body: dict[str, Any]) -> dict[str, Any]:
-        ref = str(body.get("ref") or "")
-        return harness.registry.align(ref) if body.get("align") else harness.registry.resolve(ref)
+    def resolve(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller, access = _bound(harness, authorization)
+        try:
+            with access:
+                if body.get("scope") is not None:
+                    authorize_scope(caller, parse_scope(body))
+                ref = str(body.get("ref") or "")
+                return harness.registry.align(ref) if body.get("align") else harness.registry.resolve(ref)
+        except Exception as exc:
+            _raise(exc)
+            raise
 
     instrument_app(app)
     return app
@@ -456,17 +498,14 @@ def session_app(settings: Settings | None = None, harness: Harness | None = None
     _health(app, "session", harness.store.ping)
 
     @app.get("/v1/sessions/{session_id}")
-    def get_session(session_id: str) -> dict[str, Any]:
-        row = harness.store.get_session(session_id)
-        if not row:
-            raise HTTPException(status_code=404, detail=session_id)
-        return {
-            "session": row,
-            "turns": harness.store.list_turns(session_id),
-            "plans": harness.store.list_plans(session_id),
-            "facts": harness.store.list_facts(session_id),
-            "checkpoints": [],
-        }
+    def get_session(session_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller, access = _bound(harness, authorization)
+        try:
+            with access:
+                return harness.control.get_session(caller, session_id)
+        except Exception as exc:
+            _raise(exc)
+            raise
 
     instrument_app(app)
     return app
@@ -479,8 +518,17 @@ def worker_app(settings: Settings | None = None, harness: Harness | None = None)
     _health(app, "worker", harness.registry.ping)
 
     @app.post("/v1/steps")
-    def execute(body: dict[str, Any]) -> dict[str, Any]:
-        return harness.worker.execute(body["step"], body["run"], body.get("prior") or {})
+    def execute(body: dict[str, Any], authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        caller, access = _bound(harness, authorization)
+        try:
+            with access:
+                run = dict(body["run"])
+                if caller.token and not run.get("token"):
+                    run["token"] = caller.token
+                return harness.worker.execute(body["step"], run, body.get("prior") or {})
+        except Exception as exc:
+            _raise(exc)
+            raise
 
     instrument_app(app)
     return app

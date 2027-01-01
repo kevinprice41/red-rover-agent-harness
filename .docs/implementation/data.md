@@ -61,7 +61,7 @@ Current event types include `run.accepted`, `plan.progress`, `run.planned`, `run
 
 ## Registry capability
 
-Required: `id`, `kind`, `version`. Common fields: `scope`, `name`, `description`, `match`, `steps`, `tools`, `skills`, `collections`, `writes`, `stage`, `apis`, `libraries`, `sourceFile`, `planStep`, `planOrder`, `modelAlias`, `documentContext`, `authoredDocuments`, `documentPredicates`, `outputSchema`. Loaded extras: `digest`, `sourceDigest`, `signatures`, `openapiDigest`.
+Required: `id`, `kind`, `version`. Common fields: `scope`, `name`, `description`, `match`, `steps`, `tools`, `skills`, `collections`, `writes`, `stage`, `apis`, `libraries`, `sourceFile`, `planStep`, `planOrder`, `modelAlias`, `documentContext`, `authoredDocuments`, `documentPredicates`, `outputSchema`, `labels`. Loaded extras: `digest`, `sourceDigest`, `signatures`, `openapiDigest`, computed `labels`.
 
 Kinds used by align: `workflow`, `agent`, `codeMode`, `tool`, `script`, `skill`, `library`, `contract`.
 

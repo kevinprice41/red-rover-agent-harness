@@ -22,11 +22,11 @@ Each definition targets one workflow ref, model alias `staging`, and `minPassRat
 
 ## List and get
 
-A definition with empty scope is visible to every list. A definition with a scope is visible only when the request namespace matches. Get authorizes the definition scope when present and returns the definition plus resolved cases.
+A definition with empty scope is visible to every list. A definition with a scope is visible only when the request namespace matches. List with a namespace authorizes that namespace and `read` on the scope labels. Get authorizes the definition scope and `read` when present and returns the definition plus resolved cases.
 
 ## Start
 
-Start parses scope, authorizes, loads the definition, checks definition scope against the request namespace, pins generation, and refuses a generation above the served generation.
+Start parses scope, authorizes the namespace, authorizes `run` on the scope labels, binds caller access, loads the definition, checks definition scope against the request namespace, pins generation, and refuses a generation above the served generation.
 
 Pins recorded:
 

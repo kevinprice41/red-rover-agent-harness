@@ -2,6 +2,29 @@
 
 Current flows as implemented.
 
+## Authenticate a caller
+
+```mermaid
+sequenceDiagram
+  participant Client
+  participant HTTP as process app
+  participant Auth as authenticate
+  participant JWKS as JWKS
+  participant RBAC as RBAC
+  Client->>HTTP: Authorization Bearer
+  alt REQUIRE_AUTH false
+    HTTP->>Auth: local unrestricted caller
+  else REQUIRE_AUTH true
+    HTTP->>Auth: verify token
+    Auth->>JWKS: RS256 key
+    Auth->>RBAC: subject access
+    Auth-->>HTTP: Caller
+  end
+  HTTP->>HTTP: bind access
+```
+
+Local default and the local Kubernetes profile keep `REQUIRE_AUTH=false`. Review-profile processes set `REQUIRE_AUTH=true`.
+
 ## Start and execute a run
 
 ```mermaid
@@ -11,14 +34,17 @@ sequenceDiagram
   participant CP as ControlPlane
   participant PL as Planner
   participant REG as Registry
+  participant KN as Knowledge
   participant OR as Orchestrator
   participant WK as Worker
   participant ST as Store
   Client->>HTTP: POST /v1/runs
   HTTP->>CP: start_run wait false
+  CP->>CP: authorize namespace and run labels
   CP->>ST: put_run accepted
   CP->>PL: plan
-  PL->>REG: refresh, pin, dial, align
+  PL->>REG: refresh, pin, dial, align, intersect access
+  PL->>KN: coverage and query_registry with caller token
   CP->>ST: put_run planned
   CP-->>Client: 202 run snapshot
   CP->>CP: daemon thread
@@ -102,6 +128,7 @@ Kubernetes review: harness control | registry | session | orchestrator | worker 
 Kubernetes local:  harness control | registry | session | orchestrator | worker
 Run path:          plan and execute live in the control process
                    registry, session, and worker expose HTTP subsets
+                   those subsets authenticate when REQUIRE_AUTH=true
                    orchestrator process serves probes
                    eval scores cases and calls control when HARNESS_URL is set
 ```

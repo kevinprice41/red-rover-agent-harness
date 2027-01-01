@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 
 from redrover_harness.audit import emit_audit
-from redrover_harness.auth import Caller, authorize_scope
+from redrover_harness.auth import Caller, authorize_action, authorize_scope, bound_access, scope_labels
 from redrover_harness.config import Settings
 from redrover_harness.eval_store import MemoryEvalStore
 from redrover_harness.ids import new_id
@@ -107,6 +107,7 @@ class EvaluationService:
         closed = parse_scope({"scope": scope or {}})
         if closed.get("namespace"):
             authorize_scope(caller, closed)
+            authorize_action(caller, "read", scope_labels(closed))
         namespace = namespace_of(closed)
         rows = []
         for item in self.store.list_definitions():
@@ -123,6 +124,7 @@ class EvaluationService:
             raise KeyError(ref)
         if row.get("scope"):
             authorize_scope(caller, {"namespace": row["scope"]})
+            authorize_action(caller, "read", scope_labels({"namespace": row["scope"]}))
         cases = []
         for case_ref in row.get("cases") or []:
             case = self.store.get_case(str(case_ref) if "@" in str(case_ref) else str(case_ref))
@@ -137,6 +139,18 @@ class EvaluationService:
             raise EvalError(str(exc)) from exc
         namespace = namespace_of(scope)
         authorize_scope(caller, scope)
+        authorize_action(caller, "run", scope_labels(scope))
+        with bound_access(caller.access):
+            return self._start(caller, evaluation_id, body, scope, namespace)
+
+    def _start(
+        self,
+        caller: Caller,
+        evaluation_id: str,
+        body: dict[str, Any],
+        scope: dict[str, Any],
+        namespace: str,
+    ) -> dict[str, Any]:
         version = str(body.get("version") or "")
         definition = self.store.get_definition(f"{evaluation_id}@{version}" if version else evaluation_id)
         if not definition:
@@ -460,7 +474,9 @@ class EvaluationService:
             raise KeyError(eval_run_id)
         if row.get("caller_sub") != caller.subject:
             raise EvalError("evaluation execution belongs to another caller")
-        authorize_scope(caller, row.get("scope") or {"namespace": row.get("namespace")})
+        scope = row.get("scope") or {"namespace": row.get("namespace")}
+        authorize_scope(caller, scope)
+        authorize_action(caller, "read", scope_labels(scope))
         return row
 
     def _start_case_run(self, caller: Caller, body: dict[str, Any]) -> dict[str, Any]:

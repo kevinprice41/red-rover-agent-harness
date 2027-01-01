@@ -14,6 +14,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
+from redrover_harness.auth import AuthError, can_read, capability_labels, current_access
 from redrover_harness.config import Settings
 from redrover_harness.contracts import ContractError, emit_library
 from redrover_harness.scope import namespace_of, normalize_scope
@@ -82,6 +83,7 @@ class Registry:
                     doc["_source"] = source.decode()
                     doc["sourceDigest"] = "sha256:" + hashlib.sha256(source).hexdigest()
                 doc["digest"] = _digest(doc)
+                doc["labels"] = capability_labels(doc)
                 loaded[ref] = doc
                 loaded.setdefault(doc["id"], doc)
             candidate = (digest, loaded)
@@ -108,7 +110,8 @@ class Registry:
             for ref, doc in docs.items():
                 if "@" not in ref:
                     continue
-                version_hash = hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest()
+                pinned = {key: value for key, value in doc.items() if key != "labels"}
+                version_hash = hashlib.sha256(json.dumps(pinned, sort_keys=True).encode()).hexdigest()
                 db.execute("INSERT OR IGNORE INTO pins VALUES (?,?)", (ref, version_hash))
                 if db.execute("SELECT digest FROM pins WHERE ref=?", (ref,)).fetchone()[0] != version_hash:
                     raise RegistryError(f"changed bytes for published {ref}, publish a new version")
@@ -140,6 +143,7 @@ class Registry:
         kind: str | None = None,
         *,
         include_all: bool = False,
+        enforce_access: bool = True,
     ) -> list[dict[str, Any]]:
         closed = normalize_scope(scope)
         if kind and kind not in closed["kinds"]:
@@ -158,13 +162,17 @@ class Registry:
                     continue
             elif not self._visible(doc, closed, allowed_ids):
                 continue
+            if enforce_access and not self._readable(doc):
+                continue
             items.append(_public(doc))
         return sorted(items, key=lambda item: (item["kind"], item["id"], item["version"]))
 
-    def get(self, ref: str) -> dict[str, Any]:
+    def get(self, ref: str, *, enforce_access: bool = True) -> dict[str, Any]:
         doc = self.capabilities.get(ref)
         if not doc:
             raise RegistryError(f"unresolved capability {ref}")
+        if enforce_access:
+            self._require_read(doc)
         return doc
 
     def resolve(self, ref: str) -> dict[str, Any]:
@@ -186,6 +194,7 @@ class Registry:
         if "@" not in ref:
             raise RegistryError(f"capability {ref} is missing a version")
         doc = self.get(ref)
+        self._require_use(doc)
         if doc.get("kind") == "codeMode":
             return self.align_codemode(ref)
         if doc.get("kind") == "agent":
@@ -241,13 +250,17 @@ class Registry:
         code_modes: list[str] = []
         skills = self._with_platform_skills(list(agent.get("skills") or []))
         for tool in agent.get("tools") or []:
-            resolved = self.resolve(tool)
+            resolved = self._pin_doc(tool)
+            if not resolved:
+                continue
             pinned.append(tool)
             if resolved.get("kind") == "script":
                 scripts.append(tool)
                 tools.append(tool)
                 for library_ref in resolved.get("libraries") or []:
-                    library = self.resolve(library_ref)
+                    library = self._pin_doc(library_ref)
+                    if not library:
+                        continue
                     libraries.append(library_ref)
                     contracts.append(str(library.get("contract") or ""))
                     pinned.append(library_ref)
@@ -256,6 +269,8 @@ class Registry:
                 tools.append(tool)
                 skills.extend(resolved.get("skills") or [])
         for code_ref in agent.get("codeMode") or []:
+            if not self._pin_doc(code_ref):
+                continue
             aligned = self.align_codemode(code_ref)
             code_modes.append(code_ref)
             pinned.extend(aligned["pinned"])
@@ -292,8 +307,10 @@ class Registry:
         for api in item.get("apis") or []:
             library_ref = str(api.get("library") or "")
             contract_ref = str(api.get("contract") or "")
-            library = self.resolve(library_ref)
-            contract = self.resolve(contract_ref)
+            library = self._pin_doc(library_ref)
+            contract = self._pin_doc(contract_ref)
+            if not library or not contract:
+                continue
             if library.get("kind") != "library":
                 raise RegistryError(f"{library_ref} is not a library")
             if contract.get("kind") != "contract":
@@ -325,14 +342,17 @@ class Registry:
         }
 
     def digest(self) -> str:
-        payload = json.dumps(self.list(include_all=True), sort_keys=True).encode("utf-8")
+        items = self.list(include_all=True, enforce_access=False)
+        payload = json.dumps(items, sort_keys=True).encode("utf-8")
         return "sha256:" + hashlib.sha256(payload).hexdigest()
 
     def contract_digests(self) -> list[str]:
-        return sorted({str(item.get("openapiDigest") or item.get("digest")) for item in self.list(kind="contract", include_all=True)})
+        contracts = self.list(kind="contract", include_all=True, enforce_access=False)
+        return sorted({str(item.get("openapiDigest") or item.get("digest")) for item in contracts})
 
     def namespaces(self) -> list[str]:
-        found = {str(item.get("scope") or "") for item in self.list(include_all=True) if item.get("scope")}
+        items = self.list(include_all=True, enforce_access=False)
+        found = {str(item.get("scope") or "") for item in items if item.get("scope")}
         return sorted(found)
 
     def _align_workflow(self, workflow_ref: str) -> dict[str, Any]:
@@ -349,15 +369,20 @@ class Registry:
             cap = str(step["capability"])
             if "@" not in cap:
                 raise RegistryError(f"capability {cap} is missing a version")
-            resolved = self.resolve(cap)
+            resolved = self._pin_doc(cap)
+            if not resolved:
+                continue
             pinned.append(f"{resolved['id']}@{resolved['version']}")
             if resolved["kind"] == "agent":
                 agents.append(f"{resolved['id']}@{resolved['version']}")
                 for tool in resolved.get("tools") or []:
-                    self.resolve(tool)
+                    if not self._pin_doc(tool):
+                        continue
                     tools.append(tool)
                 skills.extend(resolved.get("skills") or [])
                 for code_ref in resolved.get("codeMode") or []:
+                    if not self._pin_doc(code_ref):
+                        continue
                     aligned = self.align_codemode(code_ref)
                     code_modes.append(code_ref)
                     pinned.extend(aligned["pinned"])
@@ -375,7 +400,9 @@ class Registry:
                 scripts.append(f"{resolved['id']}@{resolved['version']}")
                 tools.append(f"{resolved['id']}@{resolved['version']}")
                 for library_ref in resolved.get("libraries") or []:
-                    library = self.resolve(library_ref)
+                    library = self._pin_doc(library_ref)
+                    if not library:
+                        continue
                     libraries.append(library_ref)
                     contracts.append(str(library.get("contract") or ""))
                     pinned.append(library_ref)
@@ -413,7 +440,7 @@ class Registry:
             contract["openapiDigest"] = "sha256:" + hashlib.sha256(json.dumps(openapi, sort_keys=True).encode("utf-8")).hexdigest()
 
     def _validate_codemode(self) -> None:
-        for item in self.list(kind="codeMode", include_all=True):
+        for item in self.list(kind="codeMode", include_all=True, enforce_access=False):
             self.align_codemode(f"{item['id']}@{item['version']}")
 
     def _with_platform_skills(self, refs: list[str]) -> list[str]:
@@ -421,7 +448,7 @@ class Registry:
         for ref in refs:
             if ref not in ordered:
                 ordered.append(ref)
-        return ordered
+        return [ref for ref in ordered if self._pin_doc(ref if "@" in ref else f"{ref}@1")]
 
     def _expand_skills(self, refs: list[str]) -> list[dict[str, Any]]:
         ordered: list[dict[str, Any]] = []
@@ -430,7 +457,10 @@ class Registry:
         def walk(ref: str, stack: tuple[str, ...]) -> None:
             if ref in stack:
                 raise RegistryError(f"skill cycle at {ref}")
-            doc = self.get(ref)
+            try:
+                doc = self.get(ref)
+            except AuthError:
+                return
             if doc.get("kind") != "skill":
                 raise RegistryError(f"{ref} is not a skill")
             key = f"{doc['id']}@{doc['version']}"
@@ -443,6 +473,22 @@ class Registry:
         for ref in refs:
             walk(ref, ())
         return ordered
+
+    def _readable(self, doc: dict[str, Any]) -> bool:
+        return can_read(current_access(), list(doc.get("labels") or capability_labels(doc)))
+
+    def _require_read(self, doc: dict[str, Any]) -> None:
+        if not self._readable(doc):
+            raise AuthError(403, "caller access does not cover the requested labels")
+
+    def _require_use(self, doc: dict[str, Any]) -> None:
+        self._require_read(doc)
+
+    def _pin_doc(self, ref: str) -> dict[str, Any] | None:
+        try:
+            return self.resolve(ref)
+        except AuthError:
+            return None
 
     def _visible(self, doc: dict[str, Any], scope: dict[str, Any], allowed_ids: set[str] | None) -> bool:
         item_scope = str(doc.get("scope") or doc.get("productScope") or "")
@@ -530,7 +576,8 @@ class Registry:
 
 
 def _digest(doc: dict[str, Any]) -> str:
-    body = {key: value for key, value in doc.items() if key not in {"digest", "signatures", "openapiDigest"}}
+    skip = {"digest", "signatures", "openapiDigest", "labels"}
+    body = {key: value for key, value in doc.items() if key not in skip}
     payload = json.dumps(body, sort_keys=True).encode("utf-8")
     return "sha256:" + hashlib.sha256(payload).hexdigest()
 

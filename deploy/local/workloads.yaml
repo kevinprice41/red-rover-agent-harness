@@ -171,6 +171,8 @@ spec:
               value: harness-registry
             - name: STORE_BACKEND
               value: clickhouse
+            - name: REQUIRE_AUTH
+              value: "false"
             - name: CLICKHOUSE_HOST
               value: clickhouse-data.data.svc.cluster.local
             - name: CLICKHOUSE_USER
@@ -252,6 +254,8 @@ spec:
               value: harness-session
             - name: STORE_BACKEND
               value: clickhouse
+            - name: REQUIRE_AUTH
+              value: "false"
             - name: CLICKHOUSE_HOST
               value: clickhouse-data.data.svc.cluster.local
             - name: CLICKHOUSE_USER
@@ -333,6 +337,8 @@ spec:
               value: harness-orchestrator
             - name: STORE_BACKEND
               value: clickhouse
+            - name: REQUIRE_AUTH
+              value: "false"
             - name: SESSION_URL
               value: http://session.foundations.svc:8080
             - name: CLICKHOUSE_HOST
@@ -414,6 +420,8 @@ spec:
               value: http://collector-gateway.observability.svc:4317
             - name: OTEL_SERVICE_NAME
               value: harness-worker
+            - name: REQUIRE_AUTH
+              value: "false"
             - name: GATEWAY_URL
               value: http://semantic-gateway.foundations.svc:8080
             - name: DOCUMENT_HUB_URL

@@ -10,7 +10,7 @@ A JSON object is a capability when it has `id`, `kind`, and `version`. If `scope
 
 A script with `sourceFile` must have that file in the walked set. Source bytes are stored as `_source`. `sourceDigest` is the SHA-256 of those bytes.
 
-Each capability gets `digest` over the document minus `digest`, `signatures`, and `openapiDigest`.
+Each capability gets `digest` over the document minus `digest`, `signatures`, `openapiDigest`, and `labels`. Load then writes `labels` from `capability_labels`. See [auth.md](auth.md).
 
 After load the registry:
 
@@ -25,7 +25,7 @@ After load the registry:
 
 `refresh` reloads at most once per second when live mode is on and no pin is selected. Live mode is on only when `ENVIRONMENT_ID=local` and `registry-pages.json` exists beside the registry directory.
 
-History path is `REGISTRY_HISTORY_DIR`, or `.hydration` next to the registry in that same local layout. History writes `catalogs.sqlite` tables `bundles` and `pins`. A published `id@version` whose bytes change is refused: `changed bytes for published {ref}, publish a new version`.
+History path is `REGISTRY_HISTORY_DIR`, or `.hydration` next to the registry in that same local layout. History writes `catalogs.sqlite` tables `bundles` and `pins`. Pin hashes omit `labels`. A published `id@version` whose remaining bytes change is refused: `changed bytes for published {ref}, publish a new version`.
 
 `pin(digest)` uses the active snapshot when the digest matches or is omitted. A different digest is loaded from history. Without history, or when the digest is missing, pin raises `catalog {digest} is unavailable`.
 
@@ -33,7 +33,7 @@ Planner, orchestrator, and worker pin around plan and execute.
 
 ## Public document
 
-`_public` drops `path`, `productScope`, and `_source`. Script source is not returned on list, search, or resolve.
+`_public` drops `path`, `productScope`, and `_source`. Script source is not returned on list, search, or resolve. Computed `labels` stay on the public document.
 
 ## List, search, visibility
 
@@ -50,7 +50,11 @@ Visibility:
 
 `include_all=True` skips dial visibility and still applies kind and tag filters.
 
-Search scores tokens longer than two characters against id, name, description, match, tools, skills, and codeMode. Exact token match scores 3. Prefix match on tokens longer than three scores 2.
+When `enforce_access` is true, which is the default, list also drops items the bound caller cannot `read`. `can_read` is true when no access is bound or access is unrestricted. HTTP registry routes bind caller access before list, search, dial, resolve, and get. `get` and `resolve` raise 403 `caller access does not cover the requested labels` when the item is not readable. Align uses the same read check on the named item. Nested pin of a denied tool, skill, library, or contract is skipped. Skill expansion skips a skill the caller cannot read.
+
+`digest()`, `namespaces()`, and `contract_digests()` list with `enforce_access=False`, so status and evaluation pins hash the full catalog.
+
+Search scores tokens longer than two characters against id, name, description, match, tools, skills, and codeMode. Exact token match scores 3. Prefix match on tokens longer than three scores 2. Search uses `list`, so access filtering applies.
 
 ## Resolve and align
 
@@ -75,7 +79,7 @@ Code-mode align requires each API library and contract, matching `library.contra
 
 ## Digests used elsewhere
 
-`package_digest` is the file inventory hash. `digest()` hashes the public `include_all` list. Status and evaluations use `digest()`, not `package_digest`. Catalog receipt returns `package_digest`.
+`package_digest` is the file inventory hash. `digest()` hashes the public `include_all` list with access enforcement off. Status and evaluations use `digest()`, not `package_digest`. Catalog receipt returns `package_digest`.
 
 `namespaces()` is the sorted set of non-empty capability `scope` values. `contract_digests()` is the sorted set of contract `openapiDigest` or `digest`.
 

@@ -26,7 +26,7 @@ The executable catalog is not in this tree. Local source and tests read `../red-
 
 Runtime dependencies: FastAPI, uvicorn, pydantic, pydantic-settings, PyYAML, clickhouse-connect, boto3, PyJWT, httpx, prometheus-client, OpenTelemetry API/SDK/OTLP/FastAPI/logging.
 
-`boto3` and `PyJWT` are declared. No source module imports them.
+`auth.py` imports PyJWT and uses `PyJWKClient` plus `jwt.decode`. `boto3` is declared. No source module imports it.
 
 ## Source modules
 
@@ -39,7 +39,7 @@ Runtime dependencies: FastAPI, uvicorn, pydantic, pydantic-settings, PyYAML, cli
 | `runtime.py` | `build_harness()` |
 | `http.py` | FastAPI apps for every process |
 | `control.py` | Run lifecycle and HTTP error mapping |
-| `auth.py` | Bearer decode and namespace authorization |
+| `auth.py` | JWKS verify, RBAC access load, labels, and namespace authorization |
 | `scope.py` | Scope parse. Rejects `productId` on the harness contract |
 | `registry.py` | Catalog load, pin, dial, align, search |
 | `planner.py` | Produce and pin a plan |
@@ -85,7 +85,9 @@ Runtime dependencies: FastAPI, uvicorn, pydantic, pydantic-settings, PyYAML, cli
 | `tests/conftest.py` | Local settings, in-memory harness, HTTP wait helper |
 | `tests/test_runs.py` | Product review, discovery wait, design and architecture writes, coverage plan, invisible generation, session ownership |
 | `tests/test_http.py` | Control contract, SSE events, unpinned workflow rejected |
-| `tests/test_auth.py` | Namespace scope on a decoded token |
+| `tests/test_auth.py` | Namespace scope on a signed token |
+| `tests/test_access.py` | Unsigned token, registry filter, nested deny, split registry auth, status ids, document reads |
+| `tests/test_claims.py` | Signed HTTP claims, plan intersection, token forward, denied collections |
 | `tests/test_registry.py` | Version pin, align, foreign tools hidden, factory stages, query-registry skill |
 | `tests/test_codemode.py` | Code-mode registry, inventory compose, published script, local model fallback, httpx import refused |
 | `tests/test_evals.py` | Seed list, score, wait resume, inventory fixture, compare, publish version, eval process store |

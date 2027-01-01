@@ -49,15 +49,15 @@ Control mounts status, registry, runs, sessions, evaluations, and docs routes. S
 
 ## Registry app
 
-Unauthenticated. Refresh on list. Returns digest, scope, and capabilities. Search, dial, and resolve match the control registry operations except there is no caller check and list omits `packageDigest`.
+Authenticates when `REQUIRE_AUTH=true` and binds caller access. Refresh on list. Returns digest, scope, and capabilities. Search, dial, and resolve match the control registry operations except list omits `packageDigest`. Access filtering hides capabilities the caller cannot read.
 
 ## Session app
 
-Unauthenticated `GET /v1/sessions/{session_id}`. Missing session is 404. Response includes session, turns, plans, facts, and `checkpoints: []`. Control session reads include turns, plans, and facts, and do not include checkpoints.
+Authenticates when `REQUIRE_AUTH=true`. `GET /v1/sessions/{session_id}` requires the same caller and `read` on the session scope. Missing session is 404. Response includes session, turns, plans, facts, and `checkpoints: []`. Control session reads include turns, plans, and facts, and do not include checkpoints.
 
 ## Worker app
 
-Mounts catalog receipt. `POST /v1/steps` expects `step`, `run`, and optional `prior`, then calls `harness.worker.execute`. There is no auth. Control does not call this route on the run path.
+Mounts unauthenticated catalog receipt. `POST /v1/steps` authenticates when `REQUIRE_AUTH=true`, expects `step`, `run`, and optional `prior`, copies the caller token onto the run when missing, then calls `harness.worker.execute`. Control does not call this route on the run path.
 
 ## Orchestrator app
 
