@@ -96,7 +96,7 @@ spec:
                   name: clickhouse-users
                   key: agents_writer
             - name: ENVIRONMENT_ID
-              value: local
+              value: acme-primary
           readinessProbe:
             httpGet:
               path: /readyz

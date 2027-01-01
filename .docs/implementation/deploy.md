@@ -93,7 +93,7 @@ Every local process sets `OTEL_EXPORTER_OTLP_ENDPOINT=http://collector-gateway.o
 
 Every local process sets `REQUIRE_AUTH=false`. Local manifests do not set `ISSUER_URL`, `JWKS_URL`, `TOKEN_AUDIENCE`, or `RBAC_URL`.
 
-Local control: ClickHouse `agents_writer`, `REQUIRE_AUTH=false`, gateway, hub, LiteLLM, LiteLLM key, registry URL, session URL, `ENVIRONMENT_ID=local`. No `EVAL_URL`, so evaluations run in the control process.
+Local control: ClickHouse `agents_writer`, `REQUIRE_AUTH=false` in the manifest, gateway, hub, LiteLLM, LiteLLM key, registry URL, session URL, `ENVIRONMENT_ID=acme-primary`. No `EVAL_URL`, so evaluations run in the control process. `red-rover-local/scripts/up.sh` later sets `REQUIRE_AUTH=true` plus issuer, JWKS, RBAC URL, and audience `agent-harness`.
 
 Local worker: `REQUIRE_AUTH=false`, gateway, hub, LiteLLM, LiteLLM key, session URL. No MCP URL, so domain tools use fixtures.
 
