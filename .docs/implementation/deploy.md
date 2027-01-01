@@ -2,7 +2,7 @@
 
 Image, Kubernetes profiles in this repository, and the GitHub workflows.
 
-Cluster desired state that Flux applies lives in `red-rover-gitops` `platform/instances/harness.yaml`. The review profile in this repository matches that manifest except for comments. Local apply uses `deploy/local`.
+Cluster desired state that Flux applies lives in `red-rover-gitops` `platform/instances/harness.yaml`. Local apply uses `deploy/local`. This repository's review profile sets `TOKEN_AUDIENCE=agent-harness` on all six processes. GitOps currently sets that variable on registry, session, orchestrator, and worker. Control and eval in GitOps omit `TOKEN_AUDIENCE` and use the Settings default `agent-harness`.
 
 ## Image
 
@@ -53,16 +53,19 @@ PodMonitor `harness` scrapes `/metrics` on port `http` for `app.kubernetes.io/pa
 | `CLICKHOUSE_PASSWORD` | Secret `clickhouse-users` key `agents_reader` |
 | `ENVIRONMENT_ID` | ConfigMap `harness` key `environmentId` |
 | `ISSUER_URL` | ConfigMap `harness` key `issuerUrl` |
+| `JWKS_URL` | ConfigMap `harness` key `jwksUrl` |
+| `TOKEN_AUDIENCE` | `agent-harness` |
+| `RBAC_URL` | ConfigMap `harness` key `rbacUrl` |
 
 `LITELLM_API_KEY` is not set on the review control or worker. Local profiles set it from Secret `litellm`.
 
 ### registry, session, orchestrator
 
-All three set `STORE_BACKEND=clickhouse`, host `clickhouse-data.data.svc.cluster.local`, user `agents_writer`, password key `agents_writer`. Orchestrator also sets `SESSION_URL=http://session.foundations.svc:8080`.
+All three set `STORE_BACKEND=clickhouse`, `REQUIRE_AUTH=true`, host `clickhouse-data.data.svc.cluster.local`, user `agents_writer`, password key `agents_writer`, `ISSUER_URL`, `JWKS_URL`, `TOKEN_AUDIENCE=agent-harness`, and `RBAC_URL`. Orchestrator also sets `SESSION_URL=http://session.foundations.svc:8080`.
 
 ### worker
 
-No ClickHouse settings and no `STORE_BACKEND`. Sets gateway, document hub, LiteLLM, `SESSION_URL`, and `MCP_BASE_URL=http://mcp.acme.svc:8080`.
+No ClickHouse settings and no `STORE_BACKEND`. Sets `REQUIRE_AUTH=true`, gateway, document hub, LiteLLM, `SESSION_URL`, `MCP_BASE_URL=http://mcp.acme.svc:8080`, `ISSUER_URL`, `JWKS_URL`, `TOKEN_AUDIENCE=agent-harness`, and `RBAC_URL`.
 
 ### eval
 
@@ -76,6 +79,9 @@ No ClickHouse settings and no `STORE_BACKEND`. Sets gateway, document hub, LiteL
 | `CLICKHOUSE_USER` | `evals_writer` |
 | `ENVIRONMENT_ID` | ConfigMap `harness` key `environmentId` |
 | `ISSUER_URL` | ConfigMap `harness` key `issuerUrl` |
+| `JWKS_URL` | ConfigMap `harness` key `jwksUrl` |
+| `TOKEN_AUDIENCE` | `agent-harness` |
+| `RBAC_URL` | ConfigMap `harness` key `rbacUrl` |
 
 ConfigMap `harness` and Secret `clickhouse-users` are not defined in this repository.
 
@@ -85,9 +91,11 @@ Five ServiceAccounts and Deployments. No eval. Image `red-rover/harness:local`, 
 
 Every local process sets `OTEL_EXPORTER_OTLP_ENDPOINT=http://collector-gateway.observability.svc:4317` and `OTEL_SERVICE_NAME=harness-<role>`.
 
+Every local process sets `REQUIRE_AUTH=false`. Local manifests do not set `ISSUER_URL`, `JWKS_URL`, `TOKEN_AUDIENCE`, or `RBAC_URL`.
+
 Local control: ClickHouse `agents_writer`, `REQUIRE_AUTH=false`, gateway, hub, LiteLLM, LiteLLM key, registry URL, session URL, `ENVIRONMENT_ID=local`. No `EVAL_URL`, so evaluations run in the control process.
 
-Local worker: gateway, hub, LiteLLM, LiteLLM key, session URL. No MCP URL, so domain tools use fixtures.
+Local worker: `REQUIRE_AUTH=false`, gateway, hub, LiteLLM, LiteLLM key, session URL. No MCP URL, so domain tools use fixtures.
 
 `scripts/local-build.sh` defaults cluster name `red-rover` and image `red-rover/harness:local`. Registry context defaults to `../red-rover-hub/corpus/registry`. After apply it restarts harness, registry, session, orchestrator, and worker.
 

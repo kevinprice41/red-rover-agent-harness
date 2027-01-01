@@ -16,10 +16,10 @@ The worker comment in source says the worker has no AWS identity and does not wr
 | --- | --- | --- |
 | `all` | `control_app` | Full control API plus `GET /catalog-receipt` |
 | `control` | `control_app` | Full control API. No catalog receipt |
-| `registry` | `registry_app` | Unauthenticated registry list, search, dial, resolve |
-| `session` | `session_app` | Unauthenticated `GET /v1/sessions/{session_id}` |
+| `registry` | `registry_app` | Registry list, search, dial, resolve. Authenticates when `REQUIRE_AUTH=true` |
+| `session` | `session_app` | `GET /v1/sessions/{session_id}`. Authenticates when `REQUIRE_AUTH=true` |
 | `orchestrator` | `orchestrator_app` | Health, ready, metrics only |
-| `worker` | `worker_app` | Catalog receipt, health, `POST /v1/steps` |
+| `worker` | `worker_app` | Catalog receipt, health, `POST /v1/steps`. Steps authenticate when `REQUIRE_AUTH=true` |
 | `eval` | `eval_app` | Evaluation routes only |
 
 Every process still calls `build_harness()`. A registry pod therefore also constructs a store, planner, worker, and evaluation objects. Only the HTTP routes of that process are served.
@@ -104,6 +104,8 @@ Control also sets `REGISTRY_URL` and `SESSION_URL`. No source module reads those
 | ClickHouse | `CLICKHOUSE_HOST`:`CLICKHOUSE_PORT` | HTTP, default port 8123 |
 | Eval service | `EVAL_URL` | Control proxy, timeout 300s |
 | Control plane | `HARNESS_URL` | Eval process case runs, timeout 300s |
+| JWKS | `JWKS_URL` or issuer certs path | Signing key for caller JWT when `REQUIRE_AUTH=true` |
+| RBAC | `RBAC_URL` | `GET /v1/subjects/{sub}/access` when `REQUIRE_AUTH=true` |
 | OTLP | `OTEL_EXPORTER_OTLP_ENDPOINT` | gRPC traces and logs, insecure |
 
-Caller tokens are forwarded as `Authorization: Bearer …` on gateway, hub, and MCP calls when the run stored a token.
+Caller tokens are forwarded as `Authorization: Bearer …` on gateway, hub, MCP, and RBAC calls when the run stored a token.

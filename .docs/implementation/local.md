@@ -12,7 +12,7 @@ python -m venv .venv
 .venv/bin/python -m redrover_harness all --port 8080
 ```
 
-Process `all` serves the full control API and `GET /catalog-receipt`. Auth is off unless `REQUIRE_AUTH=true`. Store is memory unless `STORE_BACKEND=clickhouse` and `CLICKHOUSE_HOST` are set. Knowledge, domain tools, and web search use fixtures unless `GATEWAY_URL`, `MCP_BASE_URL`, or `EXA_API_KEY` are set.
+Process `all` serves the full control API and `GET /catalog-receipt`. Auth is off unless `REQUIRE_AUTH=true`. When auth is on, set `ISSUER_URL`, and optionally `JWKS_URL`, `TOKEN_AUDIENCE`, and `RBAC_URL`. Store is memory unless `STORE_BACKEND=clickhouse` and `CLICKHOUSE_HOST` are set. Knowledge, domain tools, and web search use fixtures unless `GATEWAY_URL`, `MCP_BASE_URL`, or `EXA_API_KEY` are set.
 
 When the graph gateway is already on `8080`, start the harness on another port:
 

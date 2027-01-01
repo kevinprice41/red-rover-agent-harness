@@ -7,7 +7,14 @@ import time
 from typing import Any
 
 from redrover_harness.audit import emit_audit
-from redrover_harness.auth import AuthError, Caller, authorize_scope
+from redrover_harness.auth import (
+    AuthError,
+    Caller,
+    authorize_action,
+    authorize_scope,
+    bound_access,
+    scope_labels,
+)
 from redrover_harness.codemode import CodeModeError
 from redrover_harness.config import Settings
 from redrover_harness.contracts import GENERATOR_VERSION
@@ -53,20 +60,25 @@ class ControlPlane:
             "gateway": bool(self.settings.gateway_url),
             "litellm": bool(self.settings.litellm_url),
             "registryDigest": self.registry.digest(),
-            "namespaces": self.registry.namespaces(),
-            "workflows": [item["id"] + "@" + item["version"] for item in self.registry.list(kind="workflow", include_all=True)],
-            "codeModes": [item["id"] + "@" + item["version"] for item in self.registry.list(kind="codeMode", include_all=True)],
             "libraryGenerator": GENERATOR_VERSION,
             "contractDigests": self.registry.contract_digests(),
         }
 
     def start_run(self, caller: Caller, body: dict[str, Any], wait: bool = True) -> dict[str, Any]:
+        with bound_access(caller.access):
+            return self._start_run(caller, body, wait)
+
+    def _start_run(self, caller: Caller, body: dict[str, Any], wait: bool = True) -> dict[str, Any]:
         try:
             scope = parse_scope(body)
         except ScopeError as exc:
             raise ValueError(str(exc)) from exc
         namespace = namespace_of(scope)
         authorize_scope(caller, scope)
+        authorize_action(caller, "run", scope_labels(scope))
+        named = body.get("codeMode") or body.get("workflow")
+        if named:
+            self._authorize_capability(caller, str(named), "run")
         goal = str(body.get("goal") or "").strip()
         if not goal:
             raise ValueError("goal is required")
@@ -114,6 +126,16 @@ class ControlPlane:
                 authorization=caller.token or None,
                 code_mode=body.get("codeMode"),
             )
+            if not named:
+                self._authorize_capability(caller, str(plan.get("workflow") or ""), "run")
+        except AuthError:
+            run["status"] = "failed"
+            run["error"] = "caller access does not cover the requested labels"
+            run["updated_at"] = utcnow()
+            self.store.put_run(run)
+            self.progress.emit(run, "run.failed", text="The plan could not be pinned.")
+            RUNS.labels("deny").inc()
+            raise
         except (PlanError, RegistryError, CodeModeError, ScriptError, ValueError, KeyError) as exc:
             run["status"] = "failed"
             run["error"] = str(exc)
@@ -232,6 +254,7 @@ class ControlPlane:
 
     def get_session(self, caller: Caller, session_id: str) -> dict[str, Any]:
         session = self.sessions.require(session_id, caller)
+        authorize_action(caller, "read", scope_labels(session.get("scope") or {"namespace": session.get("namespace")}))
         return {
             "session": session,
             "turns": self.store.list_turns(session_id),
@@ -245,8 +268,29 @@ class ControlPlane:
             raise KeyError(run_id)
         if run["caller_sub"] != caller.subject:
             raise SessionError("run belongs to another caller")
-        authorize_scope(caller, run.get("scope") or {"namespace": run.get("namespace")})
+        scope = run.get("scope") or {"namespace": run.get("namespace")}
+        authorize_scope(caller, scope)
+        authorize_action(caller, "read", scope_labels(scope))
         return run
+
+    def _authorize_capability(self, caller: Caller, ref: str, action: str) -> None:
+        if not ref:
+            return
+        try:
+            if "@" in ref:
+                doc = self.registry.get(ref, enforce_access=False)
+            else:
+                matches = [
+                    item
+                    for key, item in self.registry.capabilities.items()
+                    if "@" in key and str(item.get("id") or "") == ref
+                ]
+                if not matches:
+                    return
+                doc = matches[0]
+        except RegistryError:
+            return
+        authorize_action(caller, action, list(doc.get("labels") or []))
 
     def _public_run(self, run: dict[str, Any], plan: dict[str, Any] | None) -> dict[str, Any]:
         body = {key: value for key, value in run.items() if key != "token"}

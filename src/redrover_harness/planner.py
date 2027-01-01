@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from redrover_harness.auth import AuthError, allowed_collections, current_access
 from redrover_harness.ids import new_id
 from redrover_harness.knowledge import Knowledge
 from redrover_harness.registry import Registry, RegistryError
-from redrover_harness.scope import gateway_arguments, normalize_scope
+from redrover_harness.scope import gateway_arguments, namespace_of, normalize_scope
 
 
 class PlanError(ValueError):
@@ -52,7 +53,7 @@ class Planner:
         closed = normalize_scope(scope)
         closed["generation"] = generation
         named = code_mode or workflow
-        dialed = self.registry.dial(closed, ref=named)
+        dialed = self._dial_agent(closed, named)
         ref = named or self._select(goal, closed, dialed)
         if not ref:
             raise PlanError("no capability in the dialed scope matches this goal")
@@ -60,8 +61,11 @@ class Planner:
             raise PlanError(f"{named} is outside the dialed scope")
         try:
             aligned = self.registry.align(ref)
+        except AuthError:
+            raise
         except RegistryError as exc:
             raise PlanError(str(exc)) from exc
+        aligned = self._intersect(aligned)
         steps = self._produce_steps(aligned)
         citations = self._citations(closed, generation, authorization)
         skills = aligned["skills"]
@@ -74,6 +78,7 @@ class Planner:
             agent_ref = next(iter(aligned.get("agents") or []), None)
             if agent_ref:
                 collections = self.registry.resolve(agent_ref).get("collections") or collections
+        collections = self._filter_collections(closed, collections)
         return {
             "planId": plan_id or new_id("pln"),
             "revision": revision,
@@ -96,6 +101,59 @@ class Planner:
             "queries": dialed.get("queries") or [],
             "gates": list(aligned["workflow"].get("gates") or []),
             "stage": aligned["workflow"].get("stage") or self.registry.resolve(ref).get("stage"),
+        }
+
+    def _dial_agent(self, closed: dict[str, Any], named: str | None) -> dict[str, Any]:
+        if named:
+            try:
+                meta = self.registry.resolve(named if "@" in named else named)
+            except (RegistryError, AuthError):
+                meta = {}
+            agent_scope = dict(closed)
+            item_scope = str(meta.get("scope") or "")
+            if item_scope and not agent_scope.get("namespace"):
+                agent_scope["namespace"] = item_scope
+            collections = meta.get("collections") or {}
+            if collections:
+                agent_scope["collections"] = {
+                    "read": list(collections.get("read") or []),
+                    "write": list(collections.get("write") or []),
+                }
+            return self.registry.dial(agent_scope, ref=named)
+        return self.registry.dial(closed, ref=named)
+
+    def _intersect(self, aligned: dict[str, Any]) -> dict[str, Any]:
+        access = current_access()
+        if access is None or access.unrestricted:
+            return aligned
+        tools = [ref for ref in aligned.get("tools") or [] if self._allowed_ref(ref)]
+        skills = [item for item in aligned.get("skills") or [] if self._allowed_skill(item)]
+        pinned = [ref for ref in aligned.get("pinned") or [] if self._allowed_ref(ref)]
+        workflow = dict(aligned.get("workflow") or {})
+        steps = []
+        for step in workflow.get("steps") or []:
+            if self._allowed_ref(str(step.get("capability") or "")):
+                steps.append(step)
+        workflow["steps"] = steps
+        return {**aligned, "tools": tools, "skills": skills, "pinned": pinned, "workflow": workflow}
+
+    def _allowed_ref(self, ref: str) -> bool:
+        try:
+            self.registry.resolve(ref if "@" in ref else f"{ref}@1")
+            return True
+        except (AuthError, RegistryError):
+            return False
+
+    def _allowed_skill(self, item: Any) -> bool:
+        ref = f"{item['id']}@{item['version']}" if isinstance(item, dict) else str(item)
+        return self._allowed_ref(ref)
+
+    def _filter_collections(self, scope: dict[str, Any], collections: dict[str, Any]) -> dict[str, Any]:
+        namespace = namespace_of(scope)
+        return {
+            **collections,
+            "read": allowed_collections(namespace, list(collections.get("read") or [])),
+            "write": allowed_collections(namespace, list(collections.get("write") or [])),
         }
 
     def _produce_steps(self, aligned: dict[str, Any]) -> list[dict[str, Any]]:
@@ -161,7 +219,7 @@ class Planner:
     def _in_scope(self, ref: str, scope: dict[str, Any]) -> bool:
         try:
             resolved = self.registry.resolve(ref)
-        except RegistryError:
+        except (RegistryError, AuthError):
             return False
         visible = {f"{item['id']}@{item['version']}" for item in self.registry.list(scope)}
         return f"{resolved['id']}@{resolved['version']}" in visible

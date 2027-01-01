@@ -69,15 +69,18 @@ Registry history: `REGISTRY_HISTORY_DIR`, or `<registry parent>/.hydration` when
 | Setting | Alias | Default | Read by |
 | --- | --- | --- | --- |
 | `require_auth` | `REQUIRE_AUTH` | `false` | `authenticate` |
-| `issuer_url` | `ISSUER_URL` | empty | Compared to claim `iss` when both are present |
+| `issuer_url` | `ISSUER_URL` | empty | Required when auth is on. JWT `iss` must match |
+| `token_audience` | `TOKEN_AUDIENCE` | `agent-harness` | JWT `aud` |
+| `jwks_url` | `JWKS_URL` | empty | JWKS fetch. Empty uses `{issuer}/protocol/openid-connect/certs` |
+| `rbac_url` | `RBAC_URL` | `http://rbac.foundations.svc:8080` | `GET /v1/subjects/{sub}/access` when auth is on |
 
-When `REQUIRE_AUTH` is false, every caller is subject `local` with scope `*`.
+When `REQUIRE_AUTH` is false, every caller is subject `local` with scope `*` and unrestricted access.
 
 ## Image and cluster values
 
 Dockerfile sets `LISTEN_HOST`, `LISTEN_PORT`, `DOCS_ROOT=/app/.docs`, `REGISTRY_DIR=/app/registry`, `EVAL_DIR=/app/evals`, and optional `HUB_CATALOG_COMMIT`. `GET /catalog-receipt` returns `packageDigest` and `HUB_CATALOG_COMMIT`.
 
-Review-profile control reads ConfigMap `harness` keys `environmentId` and `issuerUrl`. That ConfigMap is not in this repository. GitOps overlay `acme-primary` currently sets `environmentId` to `acme-primary` and `issuerUrl` to `https://auth.REPLACE_WITH_ENVIRONMENT_DOMAIN/realms/red-rover`.
+Review-profile processes read ConfigMap `harness` keys `environmentId`, `issuerUrl`, `jwksUrl`, and `rbacUrl`. Control and eval read `environmentId`. Every review process reads the issuer, JWKS, and RBAC keys. That ConfigMap is not in this repository. GitOps `environments/acme-primary/prerequisites/harness-config.yaml` currently sets `environmentId` to `acme-primary`, `issuerUrl` to `https://auth.primary.acme.platform.example/realms/red-rover`, `jwksUrl` to `http://keycloak.identity.svc:8080/realms/red-rover/protocol/openid-connect/certs`, and `rbacUrl` to `http://rbac.foundations.svc:8080`.
 
 Review-profile ClickHouse passwords come from Secret `clickhouse-users`. That Secret is not in this repository.
 
@@ -85,9 +88,9 @@ Review-profile ClickHouse passwords come from Secret `clickhouse-users`. That Se
 
 See [deploy.md](deploy.md) for the full per-process tables. Summary:
 
-- Review control: ClickHouse `agents_reader`, auth on, gateway, hub, LiteLLM, registry URL, session URL, eval URL
-- Review registry, session, orchestrator: ClickHouse `agents_writer`
-- Review worker: gateway, hub, LiteLLM, session URL, MCP. No store backend
-- Review eval: ClickHouse `evals_writer`, auth on, harness URL, gateway
-- Local control: ClickHouse `agents_writer`, auth off, LiteLLM key, OTLP. No eval URL
-- Local worker: gateway, hub, LiteLLM key, session URL. No MCP URL
+- Review control: ClickHouse `agents_reader`, `REQUIRE_AUTH=true`, `TOKEN_AUDIENCE=agent-harness`, issuer, JWKS, RBAC, gateway, hub, LiteLLM, registry URL, session URL, eval URL
+- Review registry, session, orchestrator: ClickHouse `agents_writer`, `REQUIRE_AUTH=true`, `TOKEN_AUDIENCE=agent-harness`, issuer, JWKS, RBAC
+- Review worker: `REQUIRE_AUTH=true`, `TOKEN_AUDIENCE=agent-harness`, issuer, JWKS, RBAC, gateway, hub, LiteLLM, session URL, MCP. No store backend
+- Review eval: ClickHouse `evals_writer`, `REQUIRE_AUTH=true`, `TOKEN_AUDIENCE=agent-harness`, issuer, JWKS, RBAC, harness URL, gateway
+- Local control: ClickHouse `agents_writer`, `REQUIRE_AUTH=false`, LiteLLM key, OTLP. No eval URL
+- Local worker: `REQUIRE_AUTH=false`, gateway, hub, LiteLLM key, session URL. No MCP URL

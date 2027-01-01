@@ -1,12 +1,12 @@
 # HTTP
 
-Every route currently served. Control routes that take `authorization` call `authenticate`. Registry, session, worker, and orchestrator process routes do not.
+Every route currently served. Control, registry, session, worker, and eval routes that take `authorization` call `authenticate`. When `REQUIRE_AUTH=true`, a missing or invalid bearer is 401. Local default `REQUIRE_AUTH=false` accepts those routes without a token.
 
 Error mapping in `control.http_error`:
 
 | Exception | Status |
 | --- | --- |
-| `AuthError` | Its status, 401 or 403 |
+| `AuthError` | Its status, 401, 403, or 503 |
 | `SessionError` | 403 |
 | `KeyError` | 404 |
 | `PlanError`, `RegistryError`, `CodeModeError`, `ScriptError`, `ScopeError`, `EvalError`, `ValueError` | 400 |
@@ -24,11 +24,11 @@ Error mapping in `control.http_error`:
 | `GET /api/docs/{path}` | Reads a file under `DOCS_ROOT`. `..` is 400. Missing file is 404. SVG is `image/svg+xml`, otherwise `text/plain` |
 | `GET /catalog-receipt` | Process `all` only |
 
-`GET /v1/status` returns `service`, `environmentId`, `store`, `gateway`, `litellm`, `registryDigest`, `namespaces`, `workflows`, `codeModes`, `libraryGenerator` (`1`), and `contractDigests`.
+`GET /v1/status` returns `service`, `environmentId`, `store`, `gateway`, `litellm`, `registryDigest`, `libraryGenerator` (`1`), and `contractDigests`. It omits `namespaces`, `workflows`, `codeModes`, and capability ids.
 
 ## Registry on control
 
-All of these authenticate.
+All of these authenticate and bind caller access. List, search, dial, resolve, and get then hide capabilities the caller cannot read.
 
 | Route | Behavior |
 | --- | --- |
@@ -38,7 +38,7 @@ All of these authenticate.
 | `POST /v1/registry/resolve` | Resolve `ref`. `align: true` returns the aligned pin set. Scope is authorized only when `scope` is present |
 | `GET /v1/registry/{capability_id}?version=` | With version, resolve `id@version`. Without version, return `get(id)` minus `_source` |
 
-A capability name without a version fails resolve and align.
+A capability name without a version fails resolve and align. Listed capabilities include the computed `labels`.
 
 ## Runs on control
 
@@ -53,7 +53,7 @@ A capability name without a version fails resolve and align.
 | `POST /v1/runs/{run_id}/gates` | 202 | Same handler as input |
 | `GET /v1/sessions/{session_id}` | 200 | Session, turns, plans, facts |
 
-Python `ControlPlane.start_run` defaults `wait=True` and blocks up to 60 seconds. HTTP always uses `wait=False`.
+Python `ControlPlane.start_run` defaults `wait=True` and blocks up to 60 seconds. HTTP always uses `wait=False`. Start binds caller access for planning.
 
 ### SSE
 
@@ -87,13 +87,17 @@ On the review profile, control `EVAL_URL` makes these routes proxy to the eval p
 
 | Process | Route | Auth |
 | --- | --- | --- |
-| registry | `POST /v1/registry` | none |
-| registry | `POST /v1/registry/search` | none |
-| registry | `POST /v1/registry/dial` | none |
-| registry | `POST /v1/registry/resolve` | none |
-| session | `GET /v1/sessions/{session_id}` | none |
+| registry | `POST /v1/registry` | authenticate when `REQUIRE_AUTH=true` |
+| registry | `POST /v1/registry/search` | authenticate when `REQUIRE_AUTH=true` |
+| registry | `POST /v1/registry/dial` | authenticate when `REQUIRE_AUTH=true` |
+| registry | `POST /v1/registry/resolve` | authenticate when `REQUIRE_AUTH=true` |
+| session | `GET /v1/sessions/{session_id}` | authenticate when `REQUIRE_AUTH=true` |
 | worker | `GET /catalog-receipt` | none |
-| worker | `POST /v1/steps` | none |
+| worker | `POST /v1/steps` | authenticate when `REQUIRE_AUTH=true` |
+
+Split registry list returns digest, scope, and capabilities. It omits `packageDigest`. Worker `POST /v1/steps` copies the caller token onto the run when the body run has no token.
+
+Review-profile registry, session, orchestrator, worker, and eval all set `REQUIRE_AUTH=true`. Local profile processes set `REQUIRE_AUTH=false`.
 
 ## Docs index currently listed
 

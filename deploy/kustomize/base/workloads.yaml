@@ -106,6 +106,18 @@ spec:
                 configMapKeyRef:
                   name: harness
                   key: issuerUrl
+            - name: JWKS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: jwksUrl
+            - name: TOKEN_AUDIENCE
+              value: agent-harness
+            - name: RBAC_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: rbacUrl
           readinessProbe:
             httpGet:
               path: /readyz
@@ -180,6 +192,8 @@ spec:
           env:
             - name: STORE_BACKEND
               value: clickhouse
+            - name: REQUIRE_AUTH
+              value: "true"
             - name: CLICKHOUSE_HOST
               value: clickhouse-data.data.svc.cluster.local
             - name: CLICKHOUSE_USER
@@ -189,6 +203,23 @@ spec:
                 secretKeyRef:
                   name: clickhouse-users
                   key: agents_writer
+            - name: ISSUER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: issuerUrl
+            - name: JWKS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: jwksUrl
+            - name: TOKEN_AUDIENCE
+              value: agent-harness
+            - name: RBAC_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: rbacUrl
           readinessProbe:
             httpGet:
               path: /readyz
@@ -263,6 +294,8 @@ spec:
           env:
             - name: STORE_BACKEND
               value: clickhouse
+            - name: REQUIRE_AUTH
+              value: "true"
             - name: CLICKHOUSE_HOST
               value: clickhouse-data.data.svc.cluster.local
             - name: CLICKHOUSE_USER
@@ -272,6 +305,23 @@ spec:
                 secretKeyRef:
                   name: clickhouse-users
                   key: agents_writer
+            - name: ISSUER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: issuerUrl
+            - name: JWKS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: jwksUrl
+            - name: TOKEN_AUDIENCE
+              value: agent-harness
+            - name: RBAC_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: rbacUrl
           readinessProbe:
             httpGet:
               path: /readyz
@@ -346,6 +396,8 @@ spec:
           env:
             - name: STORE_BACKEND
               value: clickhouse
+            - name: REQUIRE_AUTH
+              value: "true"
             - name: SESSION_URL
               value: http://session.foundations.svc:8080
             - name: CLICKHOUSE_HOST
@@ -357,6 +409,23 @@ spec:
                 secretKeyRef:
                   name: clickhouse-users
                   key: agents_writer
+            - name: ISSUER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: issuerUrl
+            - name: JWKS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: jwksUrl
+            - name: TOKEN_AUDIENCE
+              value: agent-harness
+            - name: RBAC_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: rbacUrl
           readinessProbe:
             httpGet:
               path: /readyz
@@ -429,6 +498,8 @@ spec:
             - name: http
               containerPort: 8080
           env:
+            - name: REQUIRE_AUTH
+              value: "true"
             - name: GATEWAY_URL
               value: http://semantic-gateway.foundations.svc:8080
             - name: DOCUMENT_HUB_URL
@@ -439,6 +510,23 @@ spec:
               value: http://session.foundations.svc:8080
             - name: MCP_BASE_URL
               value: http://mcp.acme.svc:8080
+            - name: ISSUER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: issuerUrl
+            - name: JWKS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: jwksUrl
+            - name: TOKEN_AUDIENCE
+              value: agent-harness
+            - name: RBAC_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: rbacUrl
           readinessProbe:
             httpGet:
               path: /readyz
@@ -538,6 +626,18 @@ spec:
                 configMapKeyRef:
                   name: harness
                   key: issuerUrl
+            - name: JWKS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: jwksUrl
+            - name: TOKEN_AUDIENCE
+              value: agent-harness
+            - name: RBAC_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: harness
+                  key: rbacUrl
           readinessProbe:
             httpGet:
               path: /readyz

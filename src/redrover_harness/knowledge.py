@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 
+from redrover_harness.auth import allowed, allowed_collections, collection_labels, current_access
 from redrover_harness.config import Settings
 from redrover_harness.scope import gateway_arguments, namespace_of, normalize_scope
 
@@ -54,6 +55,19 @@ FIXTURES: dict[str, dict[str, Any]] = {
                 "id": "doc:product:product-a:FLOW-01",
                 "name": "Open the record from the list",
                 "markdown": "The owner continues from the record list.",
+                "collection": "product-design",
+            },
+            "doc:product:product-a:REQ-01": {
+                "id": "doc:product:product-a:REQ-01",
+                "name": "Record the required behavior",
+                "markdown": "Owners lose the saved state when they return.",
+                "collection": "requirements",
+            },
+            "doc:product:product-a:ADR-01": {
+                "id": "doc:product:product-a:ADR-01",
+                "name": "Keep writes on the product prefix",
+                "markdown": "Architecture decisions stay on the product prefix.",
+                "collection": "architecture",
             },
             "doc:foundation:2026.12:ADR-OWNERSHIP": {
                 "id": "doc:foundation:2026.12:ADR-OWNERSHIP",
@@ -214,10 +228,11 @@ class Knowledge:
         return int(fixture.get("generation") or 1)
 
     def call(self, tool: str, arguments: dict[str, Any], authorization: str | None = None) -> dict[str, Any]:
-        prepared = self._prepare(arguments)
+        prepared = self._filter_request(tool, self._prepare(arguments))
         if self.settings.gateway_url:
-            return self._tool(tool, self._gateway_payload(tool, prepared), authorization)
-        return self._fixture(tool, prepared)
+            payload = self._tool(tool, self._gateway_payload(tool, prepared), authorization)
+            return self._filter_documents(tool, prepared, payload)
+        return self._filter_documents(tool, prepared, self._fixture(tool, prepared))
 
     def _prepare(self, arguments: dict[str, Any]) -> dict[str, Any]:
         payload = dict(arguments)
@@ -314,10 +329,10 @@ class Knowledge:
             return {**base, **fixture["validation"]}
         if tool in {"get_context", "get_document"}:
             hub_id = str(arguments.get("hubId") or arguments.get("id") or "")
-            document = (fixture.get("documents") or {}).get(hub_id)
-            if not document:
-                documents = fixture.get("documents") or {}
-                document = next(iter(documents.values()), None)
+            documents = fixture.get("documents") or {}
+            document = documents.get(hub_id)
+            if not document and hub_id:
+                document = next((item for key, item in documents.items() if key.endswith(f":{hub_id}")), None)
             if not document:
                 return {**base, "id": hub_id, "markdown": "", "name": hub_id}
             return {**base, **document}
@@ -436,3 +451,74 @@ class Knowledge:
                         }
             raise KeyError(hub)
         raise ValueError(f"unsupported knowledge tool {tool}")
+
+    def _filter_request(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        access = current_access()
+        if access is None or access.unrestricted:
+            return arguments
+        payload = dict(arguments)
+        scope = payload.get("scope") if isinstance(payload.get("scope"), dict) else {}
+        namespace = str(payload.get("productId") or namespace_of(scope))
+        if tool == "query_stage":
+            collections = list(payload.get("collections") or [])
+            payload["collections"] = allowed_collections(namespace, collections, access)
+        return payload
+
+    def _filter_documents(self, tool: str, arguments: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+        access = current_access()
+        if access is None or access.unrestricted or not isinstance(payload, dict):
+            return payload
+        namespace = str(arguments.get("productId") or payload.get("productId") or "")
+        if tool == "query_stage":
+            documents = []
+            for item in payload.get("documents") or []:
+                collection = str(item.get("collection") or "")
+                if collection and not allowed(access, "read", collection_labels(namespace, collection)):
+                    continue
+                if not collection and not self._document_allowed(access, str(item.get("id") or ""), namespace):
+                    continue
+                documents.append(item)
+            kept = allowed_collections(namespace, list(payload.get("collections") or []), access)
+            return {**payload, "documents": documents, "collections": kept}
+        if tool in {"search"}:
+            hits = [
+                item
+                for item in payload.get("hits") or []
+                if self._document_allowed(access, str(item.get("id") or ""), namespace)
+            ]
+            return {**payload, "hits": hits}
+        if tool in {"get_document", "get_context"}:
+            hub_id = str(payload.get("id") or arguments.get("hubId") or arguments.get("id") or "")
+            collection = str(payload.get("collection") or arguments.get("collection") or "")
+            if collection and not allowed(access, "read", collection_labels(namespace, collection)):
+                return {**payload, "id": hub_id, "markdown": "", "body": "", "name": hub_id}
+            if hub_id and not self._document_allowed(access, hub_id, namespace, collection):
+                return {**payload, "id": hub_id, "markdown": "", "body": "", "name": hub_id}
+        return payload
+
+    def _document_allowed(self, access, hub_id: str, namespace: str, collection: str = "") -> bool:
+        if collection:
+            return allowed(access, "read", collection_labels(namespace, collection))
+        if hub_id.startswith("doc:foundation:"):
+            return allowed(access, "read", ["rr:foundation", "rr:foundation:hub", "rr:class:internal"])
+        product = namespace
+        parts = hub_id.split(":")
+        if len(parts) >= 3 and parts[0] == "doc" and parts[1] == "product":
+            product = parts[2]
+        if product:
+            inferred = collection or _collection_from_hub(hub_id)
+            return allowed(access, "read", collection_labels(product, inferred or "document"))
+        return True
+
+
+def _collection_from_hub(hub_id: str) -> str:
+    local = hub_id.split(":")[-1]
+    prefix = local.split("-")[0]
+    return {
+        "REQ": "requirements",
+        "ADR": "architecture",
+        "FLOW": "product-design",
+        "SRC": "evidence",
+        "SPEC": "specifications",
+        "CMP": "components",
+    }.get(prefix, "")
