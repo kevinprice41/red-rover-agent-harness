@@ -36,11 +36,11 @@ Status becomes `replanning`. The planner is called with the same goal, scope, an
 ## Output
 
 ```text
-workflow, citations, selection, statement, documents, scope, stage,
+workflow, citations, selection, statement, documents, delivery, scope, stage,
 collections, result, codeMode, steps
 ```
 
-`selection` comes from `prior.present.selection`, else from decide, act, explain, compose, or code. `result` is the first prior step that has both `result` and `codeMode`, else `decide.result`. Citations prefer `decide.sourceCitations`, else plan citations. `steps` is the full prior map. Evaluation scoring later drops `steps` from the stored case output.
+`selection` comes from `prior.present.selection`, else from decide, act, explain, compose, or code. `result` is the first prior step that has both `result` and `codeMode`, else `decide.result`. Citations prefer `decide.sourceCitations`, else plan citations. `steps` is the full prior map. When the deciding step has `expectedWrites`, `delivery.status` is the write-time batch status, or `not_requested` when that list is empty. Evaluation scoring later drops `steps` from the stored case output. Run status stays `completed` after refused writes.
 
 ## Checkpoint reuse
 

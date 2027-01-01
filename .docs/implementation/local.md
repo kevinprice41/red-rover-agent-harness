@@ -43,13 +43,15 @@ curl -s http://127.0.0.1:8080/v1/runs \
   -d '{"scope":{"namespace":"product-a","generation":42},"goal":"discover requirements for the owner open path"}'
 ```
 
-A discovery goal currently returns `waiting`. Resume the same run:
+A discovery goal currently returns `waiting`. Without `input.documentTypes`, the resumed run previews drafts and sends no Hub write. Resume the same run:
 
 ```bash
 curl -s http://127.0.0.1:8080/v1/runs/{runId}/input \
   -H 'content-type: application/json' \
   -d '{"answer":"The owner still cannot finish the open path."}'
 ```
+
+A declared write names `input.documentTypes`. After the run completes, `GET /v1/runs/{runId}/delivery?generation=` checks publication at a later generation. Fixture Graph reads cannot establish `verified`.
 
 Evaluations on process `all`:
 

@@ -59,6 +59,29 @@ sequenceDiagram
 
 Cancel is checked between steps. A running step is not interrupted.
 
+## Factory document delivery
+
+```mermaid
+sequenceDiagram
+  participant Caller
+  participant Control as harness control
+  participant Worker
+  participant Hub as document-hub
+  participant Graph as semantic-gateway
+
+  Caller->>Control: POST /v1/runs documentTypes Requirement
+  Control->>Worker: decide
+  Worker->>Hub: PUT documentation/products/{namespace}/requirements/{id}.md
+  Hub-->>Worker: key, versionId, document.id
+  Control-->>Caller: completed, delivery pending
+  Caller->>Control: GET /v1/runs/{id}/delivery?generation=
+  Control->>Graph: get_document
+  Graph-->>Control: record.anchor
+  Control-->>Caller: verified or pending
+```
+
+A generic factory run without `documentTypes` previews drafts and reports `not_requested`. A consumer may pass `requiresDelivery` and plan only after the source batch verifies at the consumer generation.
+
 ## Wait for input or a gate
 
 ```mermaid

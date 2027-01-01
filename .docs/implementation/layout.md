@@ -38,7 +38,7 @@ Runtime dependencies: FastAPI, uvicorn, pydantic, pydantic-settings, PyYAML, cli
 | `config.py` | Settings from environment and `.env` |
 | `runtime.py` | `build_harness()` |
 | `http.py` | FastAPI apps for every process |
-| `control.py` | Run lifecycle and HTTP error mapping |
+| `control.py` | Run lifecycle, delivery read, and HTTP error mapping |
 | `auth.py` | JWKS verify, RBAC access load, labels, and namespace authorization |
 | `scope.py` | Scope parse. Rejects `productId` on the harness contract |
 | `registry.py` | Catalog load, pin, dial, align, search |
@@ -49,6 +49,7 @@ Runtime dependencies: FastAPI, uvicorn, pydantic, pydantic-settings, PyYAML, cli
 | `knowledge.py` | Gateway or fixtures |
 | `document_context.py` | Design-agent document reads |
 | `factory_docs.py` | Document proposal bodies |
+| `delivery.py` | Write-batch and publication comparison |
 | `codemode.py` | Generate or load a script and run it |
 | `scripts.py` | AST check and in-process `exec` |
 | `libraries.py` | `bff.product`, `domain.inventory`, `web` clients |
@@ -83,7 +84,7 @@ Runtime dependencies: FastAPI, uvicorn, pydantic, pydantic-settings, PyYAML, cli
 | File | Coverage |
 | --- | --- |
 | `tests/conftest.py` | Local settings, in-memory harness, HTTP wait helper |
-| `tests/test_runs.py` | Product review, discovery wait, design and architecture writes, coverage plan, invisible generation, session ownership |
+| `tests/test_runs.py` | Product review, discovery wait, design and architecture preview, coverage plan, invisible generation, session ownership |
 | `tests/test_http.py` | Control contract, SSE events, unpinned workflow rejected |
 | `tests/test_auth.py` | Namespace scope on a signed token |
 | `tests/test_access.py` | Unsigned token, registry filter, nested deny, split registry auth, status ids, document reads |
@@ -93,6 +94,7 @@ Runtime dependencies: FastAPI, uvicorn, pydantic, pydantic-settings, PyYAML, cli
 | `tests/test_evals.py` | Seed list, score, wait resume, inventory fixture, compare, publish version, eval process store |
 | `tests/test_input.py` | Ask-user wait, workflow gate, input route, model question prompt |
 | `tests/test_design.py` | `factory.design@2` document context and authored proposals |
+| `tests/test_delivery.py` | Factory preview, receipts, publication reads, and declared handoff |
 | `tests/test_web.py` | Fixture and live Exa mapping, private URL refuse, web code mode |
 | `tests/test_progress.py` | Narration, SSE replay, thought redaction off audit |
 | `tests/test_knowledge.py` | Fixture registry query, ontology read, foundation ontology refuse |

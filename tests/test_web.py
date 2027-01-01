@@ -173,4 +173,7 @@ def test_discovery_run_still_searches_the_web(harness):
     assert resumed["output"]["steps"]["web"]["tool"] == "web.search"
     assert resumed["output"]["steps"]["web"]["hits"]
     written = resumed["output"]["steps"]["decide"]["written"]
-    assert {item["collection"] for item in written} == {"clients", "industries", "policies", "organizations", "groups", "users", "roles", "permissions", "features", "objectives", "journeys", "interactions", "preferences", "outcomes", "discovery", "evidence", "requirements"}
+    assert {item["collection"] for item in written} == {
+        "clients", "industries", "policies", "organizations", "groups", "users", "roles", "permissions",
+        "features", "objectives", "journeys", "interactions", "preferences", "outcomes", "discovery", "evidence", "requirements",
+    }

@@ -10,6 +10,13 @@ from redrover_harness.auth import allowed, allowed_collections, collection_label
 from redrover_harness.config import Settings
 from redrover_harness.scope import gateway_arguments, namespace_of, normalize_scope
 
+
+class GatewayError(RuntimeError):
+    def __init__(self, tool: str, status: int, detail: str) -> None:
+        super().__init__(f"{tool} failed: {status} {detail}")
+        self.status = status
+
+
 FIXTURES: dict[str, dict[str, Any]] = {
     "product-a": {
         "generation": 42,
@@ -269,7 +276,7 @@ class Knowledge:
         )
         if response.is_error:
             detail = response.text.strip() or response.reason_phrase
-            raise RuntimeError(f"{tool} failed: {response.status_code} {detail}")
+            raise GatewayError(tool, response.status_code, detail)
         return response.json()
 
     def _fixture(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -301,7 +308,12 @@ class Knowledge:
                 "factoryRelease": "2026.12",
                 "ontologyVersion": "1",
                 "foundation": {"classes": ["Requirement", "DesignFlow", "Specification"], "predicates": ["specifies", "realizes"]},
-                "foundationObjectPins": {"classes": {"Requirement": 1, "DesignFlow": 1, "Specification": 1}, "predicates": {"specifies": 1, "realizes": 1}, "concepts": {}, "shapes": {}},
+                "foundationObjectPins": {
+                    "classes": {"Requirement": 1, "DesignFlow": 1, "Specification": 1},
+                    "predicates": {"specifies": 1, "realizes": 1},
+                    "concepts": {},
+                    "shapes": {},
+                },
                 "productOntology": {"objects": objects, "key": f"documentation/products/{product_id}/ontology/manifest.yaml"},
                 "extension": extension,
                 "concepts": [{"name": name, "layer": "product", **spec} for name, spec in (extension.get("concepts") or {}).items()],

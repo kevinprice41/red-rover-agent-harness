@@ -18,7 +18,7 @@ Cluster GitOps lives in `red-rover-gitops`. This repository owns the process ima
 | [auth.md](auth.md) | Caller tokens, JWKS verify, RBAC access, labels, and scope checks |
 | [registry.md](registry.md) | Catalog load, digest, pin, dial, align, search, and live reload |
 | [planner.md](planner.md) | Scope close, capability select, produced steps, citations |
-| [runs.md](runs.md) | Control-plane run lifecycle, wait, cancel, and ownership |
+| [runs.md](runs.md) | Control-plane run lifecycle, wait, cancel, ownership, and delivery |
 | [orchestrator.md](orchestrator.md) | Step loop, checkpoints, gates, replan, and output |
 | [worker.md](worker.md) | Step types, tool allow-list, agent writes, and local fallbacks |
 | [tools.md](tools.md) | Every tool name the worker can invoke |
@@ -43,7 +43,7 @@ Cluster GitOps lives in `red-rover-gitops`. This repository owns the process ima
 | `deploy/kustomize/base/` | Review Kubernetes profile: six processes in namespace `foundations` |
 | `deploy/local/` | Local Kubernetes profile: five processes, NodePort `30080`, no eval Deployment |
 | `docker/Dockerfile` | `python:3.12-slim-bookworm` image. Hub catalog copied to `/app/registry` |
-| `tests/` | Pytest suite. Current run: 77 passed |
+| `tests/` | Pytest suite. Current run: 110 passed |
 | `.github/workflows/` | CI, release image publish, and GitOps promotion |
 | `scripts/` | Local image build, GitOps pin script, and manifest parse check |
 | `REGISTRY_DIR` | Executable catalog. Default `../red-rover-hub/corpus/registry`. Image path `/app/registry` |
@@ -99,8 +99,8 @@ The Kubernetes split deploys registry, session, orchestrator, worker, and eval a
 
 Current working tree:
 
-- `ruff check src tests scripts` fails with three `E501` lines over 160 characters: `src/redrover_harness/knowledge.py:304`, `tests/test_runs.py:49`, `tests/test_web.py:176`
-- `pytest -q` passes 77 tests
+- `ruff check src tests scripts` passes
+- `pytest -q` passes 110 tests
 - `python3 scripts/check-manifests.py` parses 2 files under `deploy/kustomize/base/`
 - CI also builds the `linux/arm64` image
 - Release publishes to ECR on `v*` tags
@@ -112,7 +112,9 @@ Current working tree:
 - Control is not safe to scale horizontally while runs live on those threads.
 - The orchestrator process serves probes only. It has no authenticated `/v1` routes.
 - `GET /v1/status` and `GET /catalog-receipt` stay unauthenticated.
-- The daemon thread that executes a run does not bind caller access. Planning on the request path does.
+- The daemon thread that executes a run does not bind caller access. Planning on the request path does. Factory writes then use the plan write list and forward the run token to Hub.
+- A partial factory batch can leave accepted documents in Hub. Delivery reports that state and does not roll those writes back.
+- Fixture Graph reads cannot establish delivery `verified`.
 - `boto3` is a declared dependency and is unused. The worker has no AWS identity.
 - Review-profile control uses ClickHouse user `agents_reader` while `ClickHouseStore` inserts.
 - Review-profile worker sets `MCP_BASE_URL`. This repository has no MCP Deployment. GitOps also has no MCP Deployment.

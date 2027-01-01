@@ -18,8 +18,9 @@ from redrover_harness.auth import (
 from redrover_harness.codemode import CodeModeError
 from redrover_harness.config import Settings
 from redrover_harness.contracts import GENERATOR_VERSION
+from redrover_harness.delivery import publication_status, write_status
 from redrover_harness.ids import new_id
-from redrover_harness.knowledge import Knowledge
+from redrover_harness.knowledge import GatewayError, Knowledge
 from redrover_harness.metrics import RUNS
 from redrover_harness.orchestrator import Orchestrator
 from redrover_harness.planner import PlanError, Planner
@@ -91,6 +92,13 @@ class ControlPlane:
         if generation > served:
             RUNS.labels("deny").inc()
             raise PlanError(f"generation {generation} is invisible")
+        if "requiresDelivery" in body:
+            source = body["requiresDelivery"]
+            if not isinstance(source, str) or not source.strip():
+                raise ValueError("requiresDelivery must name a run")
+            delivery = self._delivery(caller, source, generation)
+            if delivery["namespace"] != namespace or delivery["status"] != "verified":
+                raise ValueError(f"Required delivery for {namespace} is not verified ({delivery['status']})")
         session_id = body.get("sessionId")
         if session_id:
             session = self.sessions.require(str(session_id), caller, namespace)
@@ -113,6 +121,8 @@ class ControlPlane:
             "updated_at": utcnow(),
             "token": caller.token,
         }
+        if "requiresDelivery" in body:
+            run["requiresDelivery"] = body["requiresDelivery"]
         self.store.put_run(run)
         self.progress.emit(run, "run.accepted", text="The run was accepted.")
         self.sessions.record_turn(session["session_id"], run["run_id"], goal)
@@ -176,6 +186,41 @@ class ControlPlane:
         plan = self.store.latest_plan(run["plan_id"]) if run.get("plan_id") else None
         return self._public_run(run, (plan or {}).get("body") if plan else None)
 
+    def delivery(self, caller: Caller, run_id: str, generation: int) -> dict[str, Any]:
+        with bound_access(caller.access):
+            return self._delivery(caller, run_id, generation)
+
+    def _delivery(self, caller: Caller, run_id: str, generation: int) -> dict[str, Any]:
+        """Check publication without advancing the run's read pin or repeating a write."""
+        run = self._owned_run(caller, run_id)
+        if generation <= int(run["generation"]):
+            raise ValueError("Expected a publication generation later than the run pin")
+        namespace = namespace_of(run["scope"])
+        result = {"runId": run_id, "namespace": namespace, "generation": generation, "status": "unverified"}
+        if run["status"] != "completed":
+            return result
+        step = ((run.get("output") or {}).get("steps") or {}).get("decide") or {}
+        expected, rows = step.get("expectedWrites"), step.get("written")
+        if expected == []:
+            return {**result, "status": "not_requested"}
+        status = write_status(namespace, expected, rows)
+        if status != "pending":
+            return {**result, "status": status}
+        if "get_document@1" not in (run.get("planTools") or []):
+            return result
+        for row in rows:
+            args = {"productId": namespace, "generation": generation, "hubId": row["id"]}
+            try:
+                response = self.knowledge.call("get_document", args, caller.token or None)
+            except GatewayError as exc:
+                return {**result, "status": "pending"} if exc.status == 404 else result
+            except (RuntimeError, KeyError, ValueError):
+                return result
+            status = publication_status(response, row, generation)
+            if status != "verified":
+                return {**result, "status": status, "id": row["id"]}
+        return {**result, "status": "verified"}
+
     def events(self, caller: Caller, run_id: str, after: int = 0) -> list[dict[str, Any]]:
         self._owned_run(caller, run_id)
         return self.store.list_events(run_id, after=after)
@@ -211,6 +256,8 @@ class ControlPlane:
         if run["status"] != "waiting":
             raise ValueError("run is not waiting for input")
         session = self.sessions.require(run["session_id"], caller, namespace_of(run.get("scope")))
+        if isinstance(body.get("input"), dict) and "documentTypes" in body["input"]:
+            raise ValueError("documentTypes must be fixed at run creation")
         answers = body.get("answers") if isinstance(body.get("answers"), dict) else {}
         if not answers and body.get("answer"):
             answers = {"answer": body.get("answer")}

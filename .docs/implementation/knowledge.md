@@ -8,7 +8,7 @@ Reads go through `Knowledge`. Writes of documents and ontology go through Tools 
 
 ## Gateway
 
-`POST {GATEWAY_URL}/v1/tools/{tool}` with JSON arguments, timeout 10 seconds. The run token is forwarded as `Authorization`. A raw token is prefixed with `Bearer `. HTTP errors become `RuntimeError`.
+`POST {GATEWAY_URL}/v1/tools/{tool}` with JSON arguments, timeout 10 seconds. The run token is forwarded as `Authorization`. A raw token is prefixed with `Bearer `. HTTP errors become `GatewayError`, a `RuntimeError` subclass that keeps the status code. Delivery reads treat gateway 404 as `pending` and 403 as `unverified`.
 
 Before the call, scope namespace is copied to `productId`. For `query_registry` and `get_registry_entry`, object scope is replaced with band, or `product` when a product id exists, else `foundation`. Other tools drop object `scope` from the gateway payload.
 
@@ -38,8 +38,12 @@ Agents with `documentContext` use stage documents from prior `query_stage`. Requ
 
 ## Document proposals
 
-`propose_documents` writes one draft per agent write collection. Local ids increment from existing prior ids and hub product ids. Keys are `documentation/{corpus}/{namespace}/{collection}/{local}.md`. Body is YAML front matter plus the goal and caller excerpt. Missing hub URL still records the proposal with `accepted: false`.
+Both writers assign run-owned ids `{prefix}-{uuid5}` from namespace, run id, created time, and batch index. Keys are `documentation/products/{namespace}/{collection}/{localId}.md`. Hub ids are `doc:product:{namespace}:{localId}`. Document and ontology puts forward the caller token.
 
-`propose_authored_documents` validates the whole batch first. Collection must be on the agent write contract. Name and body are required. Local id is `{prefix}-{uuid5}`. Links must use declared `documentPredicates`. `$draftN` aliases resolve to earlier ids in the batch. Keys are `documentation/products/{namespace}/{collection}/{local}.md`.
+`propose_documents` is the generic factory path. With no `input.documentTypes`, it previews one draft per agent write specification, marks each row `preview: true`, and sends no Hub write. With `documentTypes`, it selects distinct types from the agent write contract, requires those collections on the plan write list, and writes only that batch. Unknown, repeated, empty, or non-list selections fail before any Hub request.
 
-Hub product listing for next-id uses `GET /v1/products/{namespace}` and forwards the caller token. Failure returns an empty id set. Document and ontology puts also forward that token.
+The plan write list is filtered at plan time by `allowed_collections`, which keeps a collection only when the caller can `read` its hub labels. The run daemon thread does not bind caller access, so the write-time `write` check in the factory writer does not run on that path. Hub still enforces `write` on the forwarded token. A deny on `rr:product:product-a:hub:requirements` drops `requirements` from the plan write list, so a Requirement delivery fails before Hub.
+
+`propose_authored_documents` validates the whole batch first. Collection must be on the agent write contract. Name and body are required. Links must use declared `documentPredicates`. `$draftN` aliases resolve to earlier ids in the batch. Authored Design still writes the model batch when `documentTypes` is absent. When `documentTypes` is present, the authored batch must match those types before the first write.
+
+Both writers return `expectedWrites` and `written`. A Hub 4xx other than 408 is `accepted: false`. A timeout, transport error, or unusable receipt is `accepted: null`. The writer does not retry. `versionId` is copied only from a receipt whose document id and key match the prepared target. Missing hub URL still records `accepted: false`.
